@@ -18,6 +18,9 @@ export const GITHUB_URL = "https://github.com/hamwimoustafa88-maker/naawah"
 
 export const SCOUTHUB_URL = "https://scouthub.dev/"
 
+/** صفحة هذا المشروع على موقع المختبر: رابط إليها من كل صفحة يساعد Google على ربط الموقعين وفهرستها. */
+export const SCOUTHUB_PROJECT_URL = "https://scouthub.dev/projects/enaawah/"
+
 export const LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 
 /** حسابات ScoutHub الرسمية على الشبكات الاجتماعية. */

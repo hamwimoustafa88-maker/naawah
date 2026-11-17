@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { InfoPageShell } from "@/components/landing/InfoPageShell"
-import { GITHUB_URL, SCOUTHUB_URL, SITE_NAME } from "@/lib/seo/site"
+import { GITHUB_URL, SCOUTHUB_PROJECT_URL, SCOUTHUB_URL, SITE_NAME } from "@/lib/seo/site"
 
 export const metadata: Metadata = {
   title: "من نحن",
@@ -28,7 +28,7 @@ export default function AboutPage() {
 
       <h2>من يقف وراءها؟</h2>
       <p>
-        المشروع إحدى مبادرات منصة <a href={SCOUTHUB_URL} target="_blank" rel="noopener">ScoutHub</a>،
+        المشروع إحدى مبادرات مختبر <a href={SCOUTHUB_URL} target="_blank" rel="noopener">ScoutHub Lab</a> (<a href={SCOUTHUB_PROJECT_URL} target="_blank" rel="noopener">صفحة المشروع عند المختبر</a>)،
         وهو مفتوح المصدر بالكامل برخصة GPL-3.0؛ يمكنك الاطلاع على الكود
         والمساهمة فيه عبر <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub</a>.
         للمزيد عن روح المشروع وترخيصه راجع صفحة <Link href="/open-source">مفتوح المصدر</Link>.

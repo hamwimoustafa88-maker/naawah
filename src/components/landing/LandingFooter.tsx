@@ -2,7 +2,7 @@ import Link from "next/link"
 import {
   FacebookIcon, GitHubIcon, InstagramIcon, LinkedInIcon, TelegramIcon, ThreadsIcon, YouTubeIcon,
 } from "@/components/landing/BrandIcons"
-import { GITHUB_URL, LICENSE_URL, SCOUTHUB_URL, SITE_NAME, SOCIAL_URLS } from "@/lib/seo/site"
+import { GITHUB_URL, LICENSE_URL, SCOUTHUB_PROJECT_URL, SCOUTHUB_URL, SITE_NAME, SOCIAL_URLS } from "@/lib/seo/site"
 import { VISIBLE_TEMPLATES } from "@/lib/templates/registry"
 import { GUIDES } from "@/lib/seo/guides"
 
@@ -121,7 +121,7 @@ export function LandingFooter() {
             © {new Date().getFullYear()} {SITE_NAME}. جميع الحقوق محفوظة.
           </p>
           <p className="flex items-center gap-2">
-            <span>إحدى مبادرات منصة</span>
+            <span>إحدى مبادرات مختبر</span>
             <a
               href={SCOUTHUB_URL}
               target="_blank"
@@ -130,7 +130,16 @@ export function LandingFooter() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- شعار SVG ثابت صغير، next/image لا يعالج SVG افتراضياً */}
               <img src="/scouthub-logo.svg" alt="" width={20} height={20} className="h-5 w-5" />
-              ScoutHub
+              <bdi>ScoutHub Lab</bdi>
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href={SCOUTHUB_PROJECT_URL}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 items-center underline-offset-4 transition-opacity hover:underline hover:opacity-80 sm:min-h-0"
+            >
+              قصة المشروع
             </a>
           </p>
         </div>
