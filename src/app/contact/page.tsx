@@ -39,10 +39,10 @@ export default function ContactPage() {
         <a href="/.well-known/security.txt">security.txt</a>.
       </p>
 
-      <h2>منصة ScoutHub</h2>
+      <h2>مختبر ScoutHub Lab</h2>
       <p>
-        {SITE_NAME} إحدى مبادرات منصة{" "}
-        <a href={SCOUTHUB_URL} target="_blank" rel="noopener">ScoutHub</a>،
+        {SITE_NAME} إحدى مبادرات مختبر{" "}
+        <a href={SCOUTHUB_URL} target="_blank" rel="noopener">ScoutHub Lab</a>،
         ويمكنك التعرّف على بقية المبادرات من موقع المنصة.
       </p>
     </InfoPageShell>

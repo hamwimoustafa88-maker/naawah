@@ -5,7 +5,7 @@ import { GITHUB_URL, SCOUTHUB_PROJECT_URL, SCOUTHUB_URL, SITE_NAME } from "@/lib
 
 export const metadata: Metadata = {
   title: "من نحن",
-  description: `تعرّف على ${SITE_NAME}: مبادرة مجانية مفتوحة المصدر لتصميم النعوات الإسلامية بجودة الطباعة، إحدى مبادرات منصة ScoutHub.`,
+  description: `تعرّف على ${SITE_NAME}: مبادرة مجانية مفتوحة المصدر لتصميم النعوات الإسلامية بجودة الطباعة، إحدى مبادرات مختبر ScoutHub Lab.`,
   alternates: { canonical: "/about" },
 }
 
