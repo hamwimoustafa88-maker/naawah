@@ -60,14 +60,18 @@ export function deceasedNameLine(deceased: DeceasedInfo): string {
 }
 
 /**
- * سطر الهوية: زوجة/أرملة المرحوم فلان — أو "المتوفى/المتوفاة [في {مكان}] [بتاريخ
- * {تاريخ}]" حين يُفعِّل المستخدم showDeathInfo صراحةً (بنفس نمط showBirthInfo:
+ * سطر الهوية: زوجة/أرملة المرحوم فلان، ثم "المتوفى/المتوفاة [في {مكان}] [بتاريخ
+ * {تاريخ}]" في السطر نفسه حين يُفعِّل المستخدم showDeathInfo صراحةً (بنفس نمط showBirthInfo:
  * تاريخ الوفاة ومكانه مخفيّان من الطباعة افتراضياً، ويظهران معاً حين التفعيل —
  * لا مكان الوفاة وحده بلا تحكّم كما كان). format بارامتر اختياري (لتنسيق
  * التاريخ) يحمل افتراضاً معقولاً لتوافق استدعاءات لا تمرّره (اختبارات لا تلمس
  * هذا الفرع تحديداً). null إن لم ينطبق شيء.
  */
 export function identityLine(deceased: DeceasedInfo, format: FormatPrefs = DEFAULT_FORMAT_PREFS): string | null {
+  return [spouseLine(deceased), deathInfoLine(deceased, format)].filter(Boolean).join("، ") || null
+}
+
+function spouseLine(deceased: DeceasedInfo): string | null {
   // !isSingle: خيار "عازبة" يُخفي حقول الزوج بلا مسح قيمتها، فاسم مكتوب قبل تفعيله يبقى مخزَّناً ولا يجوز طبعه.
   if (deceased.gender === "female" && deceased.spouseName && !deceased.isSingle) {
     const style = deceased.widowStyle ?? "زوجة"
@@ -83,6 +87,10 @@ export function identityLine(deceased: DeceasedInfo, format: FormatPrefs = DEFAU
     const marker = spouseIsDeceasedEffective && !honorificAlreadyMarksDeath && !styleAlreadyMarksDeath ? "المرحوم" : ""
     return [style, marker, deceased.spouseHonorific, deceased.spouseName].filter(Boolean).join(" ")
   }
+  return null
+}
+
+function deathInfoLine(deceased: DeceasedInfo, format: FormatPrefs): string | null {
   if (deceased.showDeathInfo && (deceased.deathPlaceNote || deceased.deathDateISO)) {
     const word = deceased.gender === "male" ? "المتوفى" : "المتوفاة"
     const dateStr = deceased.deathDateISO
@@ -241,7 +249,8 @@ export function burialLine(data: ObituaryData): string | null {
 
 /** يوما التعزية: ما حدّده المستخدم، وإلا اليومان التاليان للوفاة. */
 export function condolenceDates(data: ObituaryData, details: CondolenceDetails): { first: string; second: string } {
-  const base = data.deceased.deathDateISO || data.funeral.burialDateISO || ""
+  // تاريخ الوفاة يبدأ بتاريخ اليوم وحقله مطويّ، فدفنٌ أقدم منه يعني أنه لم يُحدَّث.
+  const base = [data.deceased.deathDateISO, data.funeral.burialDateISO].filter((d): d is string => Boolean(d)).sort()[0] ?? ""
   return {
     first: details.firstDateISO ?? addDaysISO(base, 1),
     second: details.secondDateISO ?? addDaysISO(base, 2),
@@ -373,8 +382,37 @@ export function familiesLine(data: ObituaryData, scope: "all" | "parents-only" =
   return withAreaResidents(line, data.funeral)
 }
 
+/** بداية جاهزة لحقل "من أين سيُشيَّع الجثمان" يكمل المستخدم بعدها. */
+export function defaultProcessionFrom(gender: DeceasedInfo["gender"]): string {
+  return `${gender === "male" ? "منزله" : "منزلها"} الكائن في محلة `
+}
+
+/** البداية الجاهزة وحدها بلا تكملة جملة ناقصة، فلا تُطبع. */
+export function isUnfinishedProcession(text: string): boolean {
+  return [defaultProcessionFrom("male"), defaultProcessionFrom("female")].some((d) => d.trim() === text.trim())
+}
+
+export function defaultCondolencesGeneral(gender: DeceasedInfo["gender"]): string {
+  return `تُقبل التعازي قبل الدفن وبعده في منزل ${DECEASED_WORDS[gender].faqeed}`
+}
+
+/** النصوص الجاهزة المكتوبة فعلياً في الحقول تتبع الجنس الجديد، وما كتبه المستخدم بنفسه يبقى كما هو. */
+export function funeralForGender(funeral: FuneralInfo, gender: DeceasedInfo["gender"]): Partial<FuneralInfo> {
+  const other = gender === "male" ? "female" : "male"
+  const patch: Partial<FuneralInfo> = {}
+  const oldStart = defaultProcessionFrom(other)
+  if (funeral.processionFrom?.startsWith(oldStart)) {
+    patch.processionFrom = defaultProcessionFrom(gender) + funeral.processionFrom.slice(oldStart.length)
+  }
+  if (funeral.condolencesGeneral === defaultCondolencesGeneral(other)) {
+    patch.condolencesGeneral = defaultCondolencesGeneral(gender)
+  }
+  return patch
+}
+
 export function processionLine(data: ObituaryData): string | null {
-  return data.funeral.processionFrom ? `سيُشيَّع الجثمان من ${data.funeral.processionFrom}` : null
+  const from = data.funeral.processionFrom
+  return from?.trim() && !isUnfinishedProcession(from) ? `سيُشيَّع الجثمان من ${from}` : null
 }
 
 /** سطر معلومات الميلاد — يظهر فقط إن فعّله المستخدم صراحةً. */

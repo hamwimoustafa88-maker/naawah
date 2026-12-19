@@ -5,7 +5,8 @@ import { relativeCategoryLabel, renderPersonCore, renderRelativeList, renderRela
 import { guideFieldValues } from "./guideFill"
 import { calculateAge, formatDualDate, formatWeekdayName, toNumerals } from "./hijri"
 import {
-  closingDua, condolenceLines, deceasedNameLine, defaultFamiliesLine, familiesLine, funeralSentence, identityLine, marhoomWord, mourningLine, relativesBlocks, shareMessage,
+  closingDua, condolenceLines, deceasedNameLine, defaultCondolencesGeneral, defaultFamiliesLine, defaultProcessionFrom, familiesLine, funeralForGender,
+  funeralSentence, identityLine, marhoomWord, mourningLine, processionLine, relativesBlocks, shareMessage,
 } from "./render"
 import { parseBulkNames } from "./bulkNames"
 import { exportIssues } from "./exportChecks"
@@ -283,6 +284,14 @@ describe("identityLine — القاعدة: زوجة/أرملة تتغيّر حس
     })
     expect(line).toContain("المتوفى في كاليفورنيا")
     expect(line).toContain("بتاريخ")
+  })
+
+  it("فقيدة لها زوج: تاريخ ومكان الوفاة يُطبعان بعد سطر الزوج", () => {
+    const line = identityLine({
+      gender: "female", name: "فلانة", deathDateISO: "2026-07-14", hijriOffsetDays: 0, country: "لبنان",
+      hasBasmala: false, hasInnaLillah: false, spouseName: "كمال قباني", showDeathInfo: true, deathPlaceNote: "باريس",
+    })
+    expect(line).toMatch(/^زوجة كمال قباني، المتوفاة في باريس بتاريخ /)
   })
 
   it("عازبة: لا يُطبع سطر الزوج حتى لو بقي اسمه مخزَّناً من قبل تفعيل الخيار", () => {
@@ -771,5 +780,56 @@ describe("condolenceLines — موعد ومكان التعزية", () => {
     expect(withFuneral({ condolencesGeneral: "تُقبل التعازي", condolencesMen: "في مسجد الحمراء", condolencesWomen: "في المنزل" })).toEqual([
       "تُقبل التعازي", "للرجال: في مسجد الحمراء", "للنساء: في المنزل",
     ])
+  })
+
+  it("اليوم نفسه مرتين يُطبع يوماً واحداً، واليومان المعكوسان بترتيبهما الزمني", () => {
+    expect(withFuneral({ condolencesMenDetails: { firstDateISO: "2026-12-21", secondDateISO: "2026-12-21", venue: "المنزل" } })).toEqual([
+      "للرجال: يوم الاثنين ٢١ كانون الأول ٢٠٢٦م في المنزل",
+    ])
+    expect(withFuneral({ condolencesMenDetails: { firstDateISO: "2026-12-22", secondDateISO: "2026-12-21", venue: "المنزل" } })).toEqual([
+      "للرجال: يومي الاثنين ٢١ والثلاثاء ٢٢ كانون الأول ٢٠٢٦م في المنزل",
+    ])
+  })
+
+  it("دفن أقدم من تاريخ الوفاة المخزَّن: يُحسب يوما التعزية من الدفن", () => {
+    expect(withFuneral({ burialDateISO: "2026-12-17", condolencesMenDetails: { venue: "المنزل" } })).toEqual([
+      "للرجال: يومي الجمعة ١٨ والسبت ١٩ كانون الأول ٢٠٢٦م في المنزل",
+    ])
+  })
+})
+
+describe("النصوص الجاهزة في الجنازة والتعزية", () => {
+  const withProcession = (processionFrom: string) => processionLine({ funeral: { prayerLocation: "", processionFrom } } as ObituaryData)
+
+  it("بداية التشييع بلا تكملة لا تُطبع", () => {
+    expect(withProcession(defaultProcessionFrom("male"))).toBeNull()
+    expect(withProcession("منزلها الكائن في محلة")).toBeNull()
+    expect(withProcession("منزله الكائن في محلة المزرعة")).toBe("سيُشيَّع الجثمان من منزله الكائن في محلة المزرعة")
+  })
+
+  it("تتبع الجنس الجديد بلا مساس بما كتبه المستخدم", () => {
+    const funeral = { prayerLocation: "", processionFrom: "منزله الكائن في محلة المزرعة", condolencesGeneral: defaultCondolencesGeneral("male") }
+    expect(funeralForGender(funeral, "female")).toEqual({
+      processionFrom: "منزلها الكائن في محلة المزرعة", condolencesGeneral: "تُقبل التعازي قبل الدفن وبعده في منزل الفقيدة",
+    })
+    expect(funeralForGender({ prayerLocation: "", processionFrom: "المستشفى", condolencesGeneral: "نص خاص" }, "female")).toEqual({})
+  })
+})
+
+describe("exportIssues — تواريخ متناقضة", () => {
+  const issues = (deceased: Partial<ObituaryData["deceased"]>, burialDateISO?: string) =>
+    exportIssues({
+      ...SAMPLE_OBITUARY_DATA,
+      deceased: { ...SAMPLE_OBITUARY_DATA.deceased, deathDateISO: "2026-12-19", ...deceased },
+      funeral: { ...SAMPLE_OBITUARY_DATA.funeral, prayerLocation: "مسجد", burialDateISO },
+    }, "ok")
+
+  it("ينبّه للدفن قبل الوفاة حين يكون تاريخ الوفاة ظاهراً فقط", () => {
+    expect(issues({ showDeathInfo: true }, "2026-12-18")).toEqual(["تاريخ الصلاة والدفن يسبق تاريخ الوفاة."])
+    expect(issues({ showDeathInfo: false }, "2026-12-18")).toEqual([])
+  })
+
+  it("ينبّه لتاريخ ميلاد بعد الوفاة", () => {
+    expect(issues({ showBirthInfo: true, birthDateISO: "2027-01-01" }, "2026-12-20")).toEqual(["تاريخ الميلاد بعد تاريخ الوفاة."])
   })
 })

@@ -103,6 +103,7 @@ export function PhotoCropper({
       <div className="flex items-center gap-2 rounded-lg bg-black/5 px-3 py-2">
         <input
           type="range"
+          aria-label="تكبير الصورة داخل الإطار"
           min={PHOTO_CROP_MIN_ZOOM}
           max={PHOTO_CROP_MAX_ZOOM}
           step={PHOTO_CROP_ZOOM_STEP}

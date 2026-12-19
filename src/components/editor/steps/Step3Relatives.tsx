@@ -95,7 +95,7 @@ function PersonRow({
       className="flex flex-col gap-1.5 rounded-lg border border-black/20 bg-white p-2.5"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" {...attributes} {...listeners} className="cursor-grab text-black/50 hover:text-black/80">
+        <button type="button" {...attributes} {...listeners} aria-label="ترتيب الاسم" className="cursor-grab text-black/50 hover:text-black/80">
           <GripVertical size={16} />
         </button>
         <HonorificSelect
@@ -103,6 +103,7 @@ function PersonRow({
           gender={person.gender}
           onChange={(honorific) => patch({ honorific })}
           emptyLabel="اللقب"
+          ariaLabel="اللقب"
           className="w-28 shrink-0"
           customClassName="w-24 min-w-24"
         />
@@ -111,7 +112,7 @@ function PersonRow({
             "الوالدين" مستثناة أيضاً بطلب صريح رغم كونها فئة مختلطة تقنياً — عضواها الاثنان
             محسومان دائماً (أب ذكر/أم أنثى) عند الإنشاء، فلا داعي لمحدِّد جنس ظاهر. */}
         {!fixedGender && !isParentsCategory && (
-          <Select value={person.gender} onChange={(e) => setGender(e.target.value as Person["gender"])} className="w-20 shrink-0">
+          <Select value={person.gender} onChange={(e) => setGender(e.target.value as Person["gender"])} className="w-20 shrink-0" aria-label="الجنس">
             <option value="male">ذكر</option>
             <option value="female">أنثى</option>
           </Select>
@@ -120,7 +121,7 @@ function PersonRow({
         {allowSpouse && (
           <Toggle label={spouse.noun} checked={showSpouse} onChange={setShowSpouse} className="shrink-0" />
         )}
-        <button type="button" onClick={() => removePerson(groupId, person.id)} className="shrink-0 text-black/50 hover:text-red-600">
+        <button type="button" onClick={() => removePerson(groupId, person.id)} aria-label="حذف الاسم" title="حذف الاسم" className="shrink-0 text-black/50 hover:text-red-600">
           <Trash2 size={16} />
         </button>
       </div>
@@ -131,6 +132,7 @@ function PersonRow({
             gender={spouse.gender}
             onChange={(spouseHonorific) => patch({ spouseHonorific })}
             emptyLabel={`لقب ${spouse.noun}`}
+            ariaLabel={`لقب ${spouse.noun}`}
             className="w-28 shrink-0"
             customClassName="w-24 min-w-24"
           />
@@ -184,6 +186,7 @@ export function AddRelativeCategoryField({ onAdded }: { onAdded?: (groupId: stri
     <div className="flex items-center gap-3">
       <Plus size={16} className="shrink-0 text-black/60" />
       <Select
+        aria-label="إضافة فئة قرابة"
         value=""
         onChange={(e) => {
           if (!e.target.value) return
@@ -283,6 +286,8 @@ export function GroupCard({ groupId }: { groupId: string }) {
 
   if (!group) return null
   const fixedGender = FIXED_GENDER_BY_CATEGORY[group.categoryKey]
+  const hasBothParents =
+    group.categoryKey === "parents" && group.members.some((m) => m.gender === "male") && group.members.some((m) => m.gender === "female")
 
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e
@@ -328,15 +333,17 @@ export function GroupCard({ groupId }: { groupId: string }) {
               <ClipboardList size={16} />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => addPerson(groupId)}
-            aria-label="إضافة اسم"
-            title="إضافة اسم"
-            className="text-black/50 hover:text-accent"
-          >
-            <Plus size={16} />
-          </button>
+          {!hasBothParents && (
+            <button
+              type="button"
+              onClick={() => addPerson(groupId)}
+              aria-label="إضافة اسم"
+              title="إضافة اسم"
+              className="text-black/50 hover:text-accent"
+            >
+              <Plus size={16} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => removeRelativeGroup(groupId)}

@@ -192,3 +192,85 @@ test("الفئة المضافة تأخذ موضعها الأساسي لا آخر
     "الوالدين", "أرملته", "ولده", "ابنته", "شقيقه", "شقيقته", "خاله", "حفيده", "أقارب",
   ])
 })
+
+test("فقيدة لها زوج: تاريخ الوفاة يُطبع بعد سطر الزوج", async ({ page }) => {
+  await page.getByRole("button", { name: "أنثى", exact: true }).click()
+  await fieldAfterLabel(page, "اسم الزوج").fill("كمال اختبار")
+  await page.getByText("إظهار تاريخ ومكان الوفاة في النعوة").click()
+  await expect(canvas(page)).toContainText("زوجة كمال اختبار، المتوفاة بتاريخ")
+})
+
+test("بداية التشييع الجاهزة لا تُطبع وحدها وتتبع جنس الفقيد", async ({ page }) => {
+  const field = fieldAfterLabel(page, "من أين سيُشيَّع الجثمان")
+  await field.focus()
+  await expect(field).toHaveValue("منزله الكائن في محلة ")
+  await expect(canvas(page)).not.toContainText("سيُشيَّع")
+  await page.keyboard.press("Tab")
+  await expect(field).toHaveValue("")
+
+  await field.focus()
+  await page.keyboard.press("End")
+  await page.keyboard.type("المزرعة")
+  await page.getByPlaceholder(/^تُقبل التعازي/).locator("visible=true").focus()
+  await page.getByRole("button", { name: "أنثى", exact: true }).click()
+  await expect(canvas(page)).toContainText("سيُشيَّع الجثمان من منزلها الكائن في محلة المزرعة")
+  await expect(canvas(page)).toContainText("في منزل الفقيدة")
+})
+
+test("كشف المكان لا يكتب فوق ما كتبه المستخدم أثناء الانتظار", async ({ page }) => {
+  await page.route("https://ipapi.co/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await route.fulfill({ json: { city: "Tripoli", country_name: "Lebanon" } })
+  })
+  await page.getByText("إظهار تاريخ ومكان الوفاة في النعوة").click()
+  const place = fieldAfterLabel(page, "مكان وفاة (اختياري)")
+  const detected = page.waitForResponse("https://ipapi.co/**")
+  await place.focus()
+  await place.fill("باريس")
+  await detected
+  await page.waitForTimeout(200)
+  await expect(place).toHaveValue("باريس")
+})
+
+test("الوالدان: الإضافة تعيد الناقص منهما فقط", async ({ page }) => {
+  const parents = relativeCard(page, 0)
+  await expect(parents.getByRole("button", { name: "إضافة اسم" })).toHaveCount(0)
+  await parents.getByRole("button", { name: "حذف الاسم" }).last().click()
+  await parents.getByRole("button", { name: "إضافة اسم" }).click()
+  await parents.locator('input[placeholder="اسم الأم"]').fill("هدى كرم")
+  await expect(canvas(page)).toContainText("والدته:")
+})
+
+test("صورة لا يقدر المتصفح على عرضها تُرفض برسالة، والصالحة الكبيرة تُصغَّر", async ({ page }) => {
+  const input = page.locator('input[type="file"][accept="image/*"]').first()
+  await input.setInputFiles({ name: "IMG.heic", mimeType: "image/heic", buffer: Buffer.from("ليست صورة") })
+  await expect(page.getByRole("alert").filter({ hasText: "تعذّر فتح هذه الصورة" }).first()).toBeVisible()
+
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement("canvas")
+    c.width = 4000
+    c.height = 3000
+    c.getContext("2d")!.fillRect(0, 0, 4000, 3000)
+    return c.toDataURL("image/jpeg").split(",")[1]
+  })
+  const photo = { name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from(base64, "base64") }
+  await input.setInputFiles(photo)
+  const cropped = page.getByAltText("معاينة صورة الفقيد").first()
+  await expect.poll(() => cropped.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(2400)
+  await expect(page.getByText("تعذّر فتح هذه الصورة")).toHaveCount(0)
+
+  // الصورة نفسها تُقبل ثانية بعد حذفها.
+  await page.getByRole("button", { name: "حذف الصورة" }).first().click()
+  await expect(cropped).toHaveCount(0)
+  await input.setInputFiles(photo)
+  await expect(cropped).toBeVisible()
+})
+
+test("التراجع عن تخصيص نص يعيد مفتاح التخصيص إلى حالته", async ({ page }) => {
+  const toggle = page.getByLabel("تخصيص").locator("visible=true").first()
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  await page.waitForTimeout(700)
+  await page.getByRole("button", { name: "تراجع" }).click()
+  await expect(toggle).not.toBeChecked()
+})

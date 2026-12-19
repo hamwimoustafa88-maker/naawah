@@ -3,7 +3,6 @@
 // عنصر تحكم عام لأي نص ثابت قابل للتخصيص (customTexts) — يعرض القيمة المحسوبة
 // افتراضياً كمعاينة، ويسمح بتفعيل نص حرّ بدلاً منها عبر مفتاح واحد.
 
-import { useState } from "react"
 import { Checkbox, Label, Textarea } from "@/components/ui/Field"
 
 export function CustomTextOverride({
@@ -14,7 +13,8 @@ export function CustomTextOverride({
   value?: string
   onChange: (v: string | undefined) => void
 }) {
-  const [isCustom, setIsCustom] = useState(Boolean(value))
+  // مشتقّة من القيمة لا حالة محلية، فيبقى المفتاح صحيحاً بعد التراجع وبعد مسح النص كله.
+  const isCustom = value !== undefined
 
   return (
     <div>
@@ -24,10 +24,9 @@ export function CustomTextOverride({
           label="تخصيص"
           checked={isCustom}
           onChange={(e) => {
-            setIsCustom(e.target.checked)
             if (!e.target.checked) {
               onChange(undefined)
-            } else if (!value) {
+            } else {
               // نملأ النص الحقيقي المحسوب فور التفعيل بدل ترك مربع فارغ برمادي
               // placeholder فقط — كان هذا يوحي بأن الحقل غير قابل للتحرير فعلياً.
               onChange(computedDefault)
@@ -36,7 +35,7 @@ export function CustomTextOverride({
         />
       </div>
       {isCustom ? (
-        <Textarea value={value ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={computedDefault} />
+        <Textarea aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={computedDefault} />
       ) : (
         <p className="rounded-lg border border-dashed border-black/25 bg-black/2 px-3 py-2 text-sm text-black/70">
           {computedDefault}

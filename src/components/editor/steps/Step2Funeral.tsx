@@ -7,29 +7,16 @@
 import { useState } from "react"
 import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
 import { todayISO } from "@/lib/obituary/defaults"
-import { DECEASED_WORDS } from "@/lib/obituary/grammar"
 import { formatDays, formatDualDate } from "@/lib/obituary/hijri"
 import {
-  condolenceDates, defaultClosingDua, defaultMourningLine, defaultPrintFooterText,
+  condolenceDates, defaultClosingDua, defaultCondolencesGeneral, defaultMourningLine, defaultPrintFooterText,
+  defaultProcessionFrom, isUnfinishedProcession,
 } from "@/lib/obituary/render"
 import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
 import { Checkbox, FieldGroup, Input, Select, Textarea } from "@/components/ui/Field"
 import { Card, CardTitle } from "@/components/ui/Card"
-import type { CondolenceDetails, Gender } from "@/lib/obituary/types"
-
-/** نص افتراضي جاهز للتعديل — يُملأ فعلياً (لا مجرد placeholder رمادي) عند أول
- * تركيز على حقل "التعزية العامة" إن كان فارغاً، فيتمكّن المستخدم من تعديله مباشرة.
- * "الفقيد/ة" يتصرّف حسب جنس الفقيد (راجع DECEASED_WORDS في grammar.ts) — كان
- * نصاً ثابتاً بصيغة المذكّر دائماً حتى لفقيدة أنثى، عطل حقيقي واجهناه. */
-function defaultCondolencesGeneral(gender: Gender): string {
-  return `تُقبل التعازي قبل الدفن وبعده في منزل ${DECEASED_WORDS[gender].faqeed}`
-}
-
-/** نفس نمط DEFAULT_CONDOLENCES_GENERAL — يُملأ فعلياً (لا placeholder رمادي فقط)
- * عند أول تركيز على حقل "من أين سيُشيَّع الجثمان"، فيتابع المستخدم الكتابة مباشرة
- * بعد "محلة" بدل الحاجة لمسح النص الرمادي وكتابة الجملة كاملة من الصفر. */
-const DEFAULT_PROCESSION_FROM = "منزله الكائن في محلة "
+import type { CondolenceDetails } from "@/lib/obituary/types"
 
 /**
  * "ملاحظة الوقت" — كانت حقل نص حرّ (بطلب صريح صارت لائحة اختيار ثابتة بدل ذلك).
@@ -44,6 +31,7 @@ const PRAYER_TIME_NOTE_OPTIONS = [
 
 export function InstitutionFields() {
   const funeral = useEditorStore((s) => s.data.funeral)
+  const gender = useEditorStore((s) => s.data.deceased.gender)
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
 
   return (
@@ -62,10 +50,13 @@ export function InstitutionFields() {
         <Input
           value={funeral.processionFrom ?? ""}
           onFocus={() => {
-            if (!funeral.processionFrom) updateFuneral({ processionFrom: DEFAULT_PROCESSION_FROM })
+            if (!funeral.processionFrom) updateFuneral({ processionFrom: defaultProcessionFrom(gender) })
+          }}
+          onBlur={() => {
+            if (isUnfinishedProcession(funeral.processionFrom ?? "")) updateFuneral({ processionFrom: undefined })
           }}
           onChange={(e) => updateFuneral({ processionFrom: e.target.value })}
-          placeholder={DEFAULT_PROCESSION_FROM}
+          placeholder={defaultProcessionFrom(gender)}
         />
       </FieldGroup>
     </div>

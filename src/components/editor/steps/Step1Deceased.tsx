@@ -11,6 +11,7 @@ import { AYAT } from "@/lib/obituary/ayat"
 import { honorificForGender, QURAN_VERSES, todayISO } from "@/lib/obituary/defaults"
 import type { Gender } from "@/lib/obituary/types"
 import { formatDualDate } from "@/lib/obituary/hijri"
+import { funeralForGender } from "@/lib/obituary/render"
 import { detectWriterPlaceAr } from "@/lib/location/detectPlace"
 import { useEditorStore } from "@/store/editorStore"
 import { Checkbox, FieldGroup, Input, Select, Textarea } from "@/components/ui/Field"
@@ -23,8 +24,11 @@ import { HonorificSelect } from "@/components/editor/HonorificSelect"
 export function IdentityFields() {
   const deceased = useEditorStore((s) => s.data.deceased)
   const update = useEditorStore((s) => s.updateDeceased)
-  const setGender = (gender: Gender) =>
+  const updateFuneral = useEditorStore((s) => s.updateFuneral)
+  const setGender = (gender: Gender) => {
     update({ gender, honorific: honorificForGender(deceased.honorific, gender) })
+    updateFuneral(funeralForGender(useEditorStore.getState().data.funeral, gender))
+  }
 
   return (
     <div className="grid grid-cols-2 gap-4">
@@ -235,9 +239,12 @@ export function DeathDateFields() {
                   // لاحق (خصوصاً بعد فشل أول محاولة: بلا اتصال، أو تعذّر ترجمة الاسم للعربية).
                   if (deceased.deathPlaceNote || placeDetectState !== "idle") return
                   setPlaceDetectState("detecting")
+                  const { archiveKey } = useEditorStore.getState()
                   const place = await detectWriterPlaceAr()
                   setPlaceDetectState("done")
-                  if (place) update({ deathPlaceNote: place })
+                  // ربما كتب المستخدم المكان أو فتح نعوة أخرى أثناء الانتظار.
+                  const now = useEditorStore.getState()
+                  if (place && now.archiveKey === archiveKey && !now.data.deceased.deathPlaceNote) update({ deathPlaceNote: place })
                 }}
                 onChange={(e) => update({ deathPlaceNote: e.target.value })}
               />

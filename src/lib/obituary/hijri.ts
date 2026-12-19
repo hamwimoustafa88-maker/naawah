@@ -86,7 +86,8 @@ export function formatWeekdayName(isoDate: string): string {
 
 /** أيام التعزية بصيغة مختصرة: "يومي الأحد ٢٠ والاثنين ٢١ كانون الأول ٢٠٢٦م". */
 export function formatDays(isoDates: string[], opts: Pick<DualDateOptions, "numerals" | "months">): string {
-  const days = isoDates.filter(Boolean).map((iso) => {
+  // بلا تكرار وبترتيب زمني: اليوم نفسه في الحقلين يعني تعزية يوم واحد.
+  const days = [...new Set(isoDates.filter(Boolean))].sort().map((iso) => {
     const date = parseISODateUTC(iso)
     const monthName = (opts.months === "levantine" ? LEVANTINE_MONTHS : EGYPTIAN_MONTHS)[date.getUTCMonth()]
     return { day: `${formatWeekdayName(iso)} ${date.getUTCDate()}`, monthYear: `${monthName} ${date.getUTCFullYear()}م` }

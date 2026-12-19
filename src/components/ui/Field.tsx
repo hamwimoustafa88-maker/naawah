@@ -1,7 +1,10 @@
+"use client"
+
 // عناصر إدخال أساسية موحّدة الشكل — بلا اعتماد على مكتبة خارجية.
 
 import { cn } from "@/lib/utils/cn"
 import { ChevronDown } from "lucide-react"
+import { createContext, useContext, useId } from "react"
 import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react"
 
 // مُصدَّرة عمداً: FontPicker.tsx (قائمة خطوط مخصّصة بمعاينة hover، بديلة عن <select>
@@ -9,24 +12,35 @@ import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, SelectHTMLAtt
 export const FIELD_BASE =
   "w-full rounded-lg border border-black/25 bg-white px-3 py-2 text-sm text-foreground placeholder:text-black/50 focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
 
+/** معرّف عنوان FieldGroup المحيط — يسمّي الحقول داخله لقارئ الشاشة بلا تمرير id يدوياً. */
+const FieldLabelContext = createContext<string | undefined>(undefined)
+
+function useFieldLabel(ariaLabel: string | undefined): string | undefined {
+  const labelId = useContext(FieldLabelContext)
+  return ariaLabel ? undefined : labelId
+}
+
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1.5 block text-sm font-medium text-foreground", className)} {...props} />
 }
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(FIELD_BASE, className)} {...props} />
+  const labelledBy = useFieldLabel(props["aria-label"])
+  return <input aria-labelledby={labelledBy} className={cn(FIELD_BASE, className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(FIELD_BASE, "min-h-20 resize-y", className)} {...props} />
+  const labelledBy = useFieldLabel(props["aria-label"])
+  return <textarea aria-labelledby={labelledBy} className={cn(FIELD_BASE, "min-h-20 resize-y", className)} {...props} />
 }
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const labelledBy = useFieldLabel(props["aria-label"])
   // className يُطبَّق على الحاوية الخارجية (للتحكم بالعرض من الخارج كما كان)،
   // بينما شكل الحقل نفسه ثابت دائماً.
   return (
     <div className={cn("relative", className)}>
-      <select className={cn(FIELD_BASE, "w-full appearance-none bg-white pl-8")} {...props}>
+      <select aria-labelledby={labelledBy} className={cn(FIELD_BASE, "w-full appearance-none bg-white pl-8")} {...props}>
         {children}
       </select>
       {/* السهم مثبَّت يسار الحقل (الجهة الختامية في RTL) — pointer-events-none لئلا يحجب النقر */}
@@ -80,10 +94,11 @@ export function Toggle({
 }
 
 export function FieldGroup({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const labelId = useId()
   return (
     <div>
-      <Label>{label}</Label>
-      {children}
+      <Label id={labelId}>{label}</Label>
+      <FieldLabelContext value={labelId}>{children}</FieldLabelContext>
       {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}
     </div>
   )

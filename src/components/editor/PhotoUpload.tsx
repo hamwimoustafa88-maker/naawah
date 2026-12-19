@@ -5,7 +5,7 @@
 // طولي — راجع PhotoCropper.tsx (التعديل التفاعلي) وObituaryBlocks.tsx (العرض
 // الفعلي في النعوة، نفس الحساب بالضبط عبر lib/obituary/photoCrop.ts).
 
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { ImagePlus, Minus, Plus, X } from "lucide-react"
 import { useEditorStore } from "@/store/editorStore"
 import { Label } from "@/components/ui/Field"
@@ -53,6 +53,34 @@ function fileToDataUrl(file: File): Promise<string> {
   })
 }
 
+/** أطول ضلع يكفي الطباعة، وصور الهاتف الأكبر تثقل الحفظ والمعاينة والتصدير بلا فائدة. */
+const MAX_PHOTO_SIDE_PX = 2400
+
+/**
+ * يتأكد أن المتصفح يقدر أن يعرض الصورة (HEIC مثلاً لا تُعرض على ويندوز، وصورة مكسورة
+ * تُفشل التصدير كله)، ويصغّر الكبيرة. يرمي خطأ إن تعذّر عرضها.
+ */
+async function preparePhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const ratio = MAX_PHOTO_SIDE_PX / Math.max(img.naturalWidth, img.naturalHeight)
+    if (ratio >= 1) return await fileToDataUrl(file)
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.round(img.naturalWidth * ratio)
+    canvas.height = Math.round(img.naturalHeight * ratio)
+    const context = canvas.getContext("2d")
+    if (!context) return await fileToDataUrl(file)
+    context.drawImage(img, 0, 0, canvas.width, canvas.height)
+    // PNG وWebP قد تكونان بخلفية شفافة، وJPEG يجعلها سوداء.
+    return /png|webp/.test(file.type) ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.92)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export function PhotoUpload() {
   const photoDataUrl = useEditorStore((s) => s.data.deceased.photoDataUrl)
   const photoCrop = useEditorStore((s) => s.data.deceased.photoCrop)
@@ -62,10 +90,18 @@ export function PhotoUpload() {
   const photoSideBySide = useEditorStore((s) => s.data.deceased.photoSideBySide ?? false)
   const update = useEditorStore((s) => s.updateDeceased)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState(false)
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return
-    const dataUrl = await fileToDataUrl(file)
+    setError(false)
+    const { archiveKey } = useEditorStore.getState()
+    const dataUrl = await preparePhoto(file).catch(() => null)
+    if (!dataUrl) {
+      setError(true)
+      return
+    }
+    if (useEditorStore.getState().archiveKey !== archiveKey) return
     // صورة جديدة = وضعية جديدة دائماً (لا نُبقي تكبير/تحريك/حجم الصورة السابقة
     // عالقاً على صورة مختلفة تماماً).
     update({ photoDataUrl: dataUrl, photoCrop: DEFAULT_PHOTO_CROP, photoSizeScale: DEFAULT_PHOTO_SIZE_SCALE })
@@ -136,8 +172,17 @@ export function PhotoUpload() {
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => handleFile(e.target.files?.[0])}
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0])
+          // بلا التفريغ لا يُطلق المتصفح الحدث عند إعادة اختيار الصورة نفسها بعد حذفها.
+          e.target.value = ""
+        }}
       />
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-700">
+          تعذّر فتح هذه الصورة. جرّب صورة بصيغة JPG أو PNG، أو التقط لقطة شاشة لها وارفعها.
+        </p>
+      )}
     </div>
   )
 }

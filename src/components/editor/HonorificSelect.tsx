@@ -13,12 +13,14 @@ const OTHER_VALUE = "__other__"
  * لقب محفوظ خارج القائمة (بيانات مستوردة مثلاً) يُعرض تلقائياً كـ"أخرى" بلا فقدان قيمته.
  */
 export function HonorificSelect({
-  value, gender, onChange, emptyLabel, className, customClassName,
+  value, gender, onChange, emptyLabel, ariaLabel, className, customClassName,
 }: {
   value: string | undefined
   gender: Gender
   onChange: (value: string) => void
   emptyLabel: string
+  /** إلزامي فعلياً خارج FieldGroup، حيث لا عنوان ظاهراً يسمّي القائمة لقارئ الشاشة. */
+  ariaLabel?: string
   className?: string
   customClassName?: string
 }) {
@@ -30,6 +32,7 @@ export function HonorificSelect({
   return (
     <>
       <Select
+        aria-label={ariaLabel}
         className={className}
         value={isCustom ? OTHER_VALUE : (value ?? "")}
         onChange={(e) => {

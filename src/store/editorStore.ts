@@ -230,11 +230,14 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => ({
       data: {
         ...s.data,
-        relatives: s.data.relatives.map((g) =>
-          g.id === groupId
-            ? { ...g, members: [...g.members, createEmptyPerson(FIXED_GENDER_BY_CATEGORY[g.categoryKey] ?? "male")] }
-            : g
-        ),
+        relatives: s.data.relatives.map((g) => {
+          if (g.id !== groupId) return g
+          // الوالدان أب وأم فقط: يُضاف الناقص منهما.
+          const gender = g.categoryKey === "parents"
+            ? (g.members.some((m) => m.gender === "male") ? "female" : "male")
+            : FIXED_GENDER_BY_CATEGORY[g.categoryKey] ?? "male"
+          return { ...g, members: [...g.members, createEmptyPerson(gender)] }
+        }),
       },
     })),
 
