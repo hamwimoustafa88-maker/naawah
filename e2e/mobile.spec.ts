@@ -77,3 +77,16 @@ for (const offsetTop of [0, 200]) {
     expect(close.y).toBeGreaterThanOrEqual(visible.top)
   })
 }
+
+test("قائمة الخطوط تعرض خط أندرويد لا خط iPhone، والاختيار يصل النعوة", async ({ page }) => {
+  await page.getByRole("dialog").getByRole("button", { name: "إعدادات النصوص" }).click()
+  await page.getByRole("button", { name: "افتراضي القالب" }).locator("visible=true").first().click()
+  const option = (name: string) => page.locator("button:visible").filter({ hasText: "المرحوم محمود" }).filter({ hasText: name })
+  await expect(option("Android")).toHaveCount(1)
+  await expect(option("iPhone")).toHaveCount(0)
+  await expect(option("Arial")).toContainText("أقرب بديل متاح")
+  await option("Times New Roman").click()
+  await expect
+    .poll(() => page.locator("#obituary-canvas-mobile p").first().evaluate((p) => getComputedStyle(p).fontFamily))
+    .toContain("Times New Roman")
+})

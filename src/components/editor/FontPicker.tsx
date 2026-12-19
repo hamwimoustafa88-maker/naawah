@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { ChevronDown } from "lucide-react"
-import { TEXT_FONT_OPTIONS } from "@/lib/textFonts"
+import { TEXT_FONT_OPTIONS, detectPlatform, visibleFontOptions, type DevicePlatform } from "@/lib/textFonts"
 import { cn } from "@/lib/utils/cn"
 import { FIELD_BASE } from "@/components/ui/Field"
 
@@ -34,6 +34,18 @@ function useHoverCapable(): boolean {
   )
 }
 
+/** نوع الجهاز لا يتغيّر أثناء الجلسة، فلا اشتراك فعلي. */
+function usePlatform(): DevicePlatform {
+  return useSyncExternalStore(
+    () => () => {},
+    () => detectPlatform(navigator.userAgent),
+    () => "other"
+  )
+}
+
+/** ملفات الخطوط المحمَّلة عربية فقط، فالاسم الإنجليزي وحده يظهر بشكل واحد لكل الخطوط. */
+const SAMPLE_TEXT = "المرحوم محمود"
+
 export function FontPicker({
   value, onChange, onPreview,
 }: {
@@ -47,6 +59,7 @@ export function FontPicker({
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const hoverCapable = useHoverCapable()
+  const platform = usePlatform()
 
   const selectedLabel = TEXT_FONT_OPTIONS.find((f) => f.cssVar === value)?.label ?? "افتراضي القالب"
 
@@ -105,19 +118,22 @@ export function FontPicker({
           >
             افتراضي القالب
           </button>
-          {TEXT_FONT_OPTIONS.map((f) => (
+          {visibleFontOptions(platform, value).map((f) => (
             <button
               key={f.id}
               type="button"
               {...previewProps(f.cssVar)}
               onClick={() => select(f.cssVar)}
-              style={{ fontFamily: f.cssVar }}
               className={cn(
-                "block w-full px-3 py-2 text-right text-sm hover:bg-accent/10",
+                "flex w-full items-center justify-between gap-3 px-3 py-2 text-right hover:bg-accent/10",
                 value === f.cssVar && "bg-accent/10 font-medium"
               )}
             >
-              {f.label}
+              <span className="truncate text-lg leading-snug" style={{ fontFamily: f.cssVar }}>{SAMPLE_TEXT}</span>
+              <span className="shrink-0 text-left text-[11px] text-black/70">
+                <span dir="ltr">{f.label}</span>
+                {f.substitutedOnAndroid && platform === "android" && <span className="block">أقرب بديل متاح</span>}
+              </span>
             </button>
           ))}
         </div>

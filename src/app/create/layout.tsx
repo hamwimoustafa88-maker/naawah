@@ -1,4 +1,4 @@
-// تخطيط متداخل خاص بـ/create فقط — يحمل ٨ عائلات خط عربية إضافية (كتالوج "إعدادات
+// تخطيط متداخل خاص بـ/create فقط — يحمل ١٠ عائلات خط عربية إضافية (كتالوج "إعدادات
 // النصوص" الكامل: خط عام + خط اسم الفقيد، راجع src/lib/textFonts.ts) كانت سابقاً في
 // التخطيط الجذري وتُحمَّل على كل مسار رغم أن الصفحة الرئيسية لا تستهلك أياً منها
 // (VISIBLE_TEMPLATES السبعة تستعمل فقط الخطوط السبعة الباقية في layout.tsx الجذري).
@@ -8,8 +8,8 @@
 // كصنف على <div> غلاف هنا (بدل <html> في التخطيط الجذري) يكفي تماماً لأي عنصر
 // نسل داخل /create يقرأها عبر var(--font-…)، بلا حاجة لتعديل <html>/<body>.
 import {
-  Alexandria, Almarai, El_Messiri, IBM_Plex_Sans_Arabic, Lalezar, Markazi_Text,
-  Noto_Naskh_Arabic, Reem_Kufi,
+  Alexandria, Almarai, Aref_Ruqaa, El_Messiri, IBM_Plex_Sans_Arabic, Lalezar, Markazi_Text,
+  Noto_Naskh_Arabic, Noto_Sans_Arabic, Reem_Kufi,
 } from "next/font/google"
 // أعلام الدول لـCountryPicker.tsx (منتقي "بلد الأصل") — حزمة SVG محلّية مستضافة
 // ذاتياً (لا CDN خارجي وقت التشغيل)، تُحمَّل هنا فقط (لا التخطيط الجذري) لأن
@@ -30,11 +30,16 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({ variable: "--font-ibm-plex-arabic",
 // خط "طرابلس وشمال لبنان" (قالب hidden حالياً، لكن getTemplate() يحلّه لأي نعوة
 // محفوظة سلفاً تستعمله) — يحتاجه محرر /create فقط، لا الصفحة الرئيسية أبداً.
 const notoNaskh = Noto_Naskh_Arabic({ variable: "--font-noto-naskh", subsets: ["arabic"], weight: ["400", "700"] })
+// Aref_Ruqaa العادي: نسخة Ink في التخطيط الجذري خط ملوَّن تُرسم أحرفه بالأحمر.
+const arefRuqaa = Aref_Ruqaa({ variable: "--font-aref-ruqaa-plain", subsets: ["arabic"], weight: ["400", "700"], preload: false })
+// بديل Arial على الأجهزة التي لا تملكه (أندرويد) — راجع lib/textFonts.ts.
+const notoSansArabic = Noto_Sans_Arabic({ variable: "--font-noto-sans-arabic", subsets: ["arabic"], weight: ["400", "700"], preload: false })
 const reemKufi = Reem_Kufi({ variable: "--font-reem-kufi-plain", subsets: ["arabic"], weight: ["400", "700"] })
 
 const fontVariables = [
   almarai.variable, elMessiri.variable, lalezar.variable, markaziText.variable,
   alexandria.variable, ibmPlexArabic.variable, notoNaskh.variable, reemKufi.variable,
+  arefRuqaa.variable, notoSansArabic.variable,
 ].join(" ")
 
 export default function CreateLayout({ children }: LayoutProps<"/create">) {
