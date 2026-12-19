@@ -35,8 +35,8 @@ export function TextSettingsFields() {
         <FontPicker value={bodyFontFamily ?? ""} onChange={setBodyFontFamily} onPreview={setPreviewBodyFontFamily} />
       </div>
 
-      <div className="mt-1 flex flex-col gap-3 border-t border-black/10 pt-4">
-        <p className="text-xs font-bold text-black/60">إعدادات اسم الفقيد</p>
+      <div className="mt-1 flex flex-col gap-3 border-t border-black/20 pt-4">
+        <p className="text-xs font-bold text-black/75">إعدادات اسم الفقيد</p>
 
         <div>
           <Label>خط الاسم</Label>
@@ -59,7 +59,7 @@ export function TextSettingsFields() {
               onChange={(e) => updateNameStyle({ sizeMultiplier: Number(e.target.value) })}
               className="flex-1 accent-accent"
             />
-            <span className="w-10 text-center text-xs tabular-nums text-black/60">
+            <span className="w-10 text-center text-xs tabular-nums text-black/75">
               {Math.round((nameStyle?.sizeMultiplier ?? 1) * 100)}%
             </span>
           </div>
@@ -72,8 +72,8 @@ export function TextSettingsFields() {
         />
       </div>
 
-      <div className="mt-1 flex flex-col gap-3 border-t border-black/10 pt-4">
-        <p className="text-xs font-bold text-black/60">أسماء الأقارب</p>
+      <div className="mt-1 flex flex-col gap-3 border-t border-black/20 pt-4">
+        <p className="text-xs font-bold text-black/75">أسماء الأقارب</p>
         <Checkbox
           label="خط عريض (Bold)"
           checked={relativeNameStyle?.bold ?? false}
@@ -139,7 +139,7 @@ export function TextSettingsPanel({
             // left-0 إلزامي: بلا مرساة أفقية صريحة، تنزلق اللوحة إلى الموضع الساكن
             // الافتراضي فتفيض خارج حافة الصفحة عند اقتراب الزر من حافتها (عطل حقيقي
             // صادفناه في ترويسة CreateHeader القريبة من الحافة اليسرى).
-            "absolute left-0 z-10 w-72 rounded-xl border border-black/10 bg-white p-4 shadow-lg",
+            "absolute left-0 z-10 w-72 rounded-xl border border-black/20 bg-white p-4 shadow-lg",
             placement === "up" ? "bottom-full mb-2" : "top-full mt-2"
           )}
         >
@@ -149,7 +149,7 @@ export function TextSettingsPanel({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="إغلاق"
-              className="text-black/40 hover:text-black/70"
+              className="text-black/60 hover:text-black/80"
             >
               <X size={16} />
             </button>

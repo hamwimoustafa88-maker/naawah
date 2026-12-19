@@ -3,7 +3,8 @@
 // (نفس نمط notifyStats في actions.ts)، فلا يعطّل التصدير الذي استلمه المستخدم فعلاً.
 
 import { formatDualDate } from "@/lib/obituary/hijri"
-import type { FuneralInfo, ObituaryData } from "@/lib/obituary/types"
+import { condolenceLines } from "@/lib/obituary/render"
+import type { ObituaryData } from "@/lib/obituary/types"
 import type { ExportKind } from "@/lib/export/actions"
 
 export interface ArchivePayload {
@@ -27,25 +28,6 @@ function dataUrlToBytes(dataUrl: string): ArrayBuffer {
   return buffer
 }
 
-/**
- * نص التعزية مُجمَّعاً كسطر واحد للعرض في جدول /admin — يُطابق منطق الفرع نفسه
- * في ObituaryBlocks.tsx (funeralAndCondolences) حرفياً لكن بنص عادي لا JSX:
- * إمّا مكان مشترك واحد للرجال والنساء (condolencesShared)، أو قسمان منفصلان.
- */
-function condolencesSummary(funeral: FuneralInfo): string {
-  const parts: string[] = []
-  if (funeral.condolencesGeneral) parts.push(funeral.condolencesGeneral)
-
-  const hasSeparate = !funeral.condolencesShared && (funeral.condolencesMen || funeral.condolencesWomen)
-  const hasShared = funeral.condolencesShared && (funeral.condolencesMen || funeral.condolencesWomen)
-  if (hasShared) parts.push(`للرجال والنساء: ${funeral.condolencesMen || funeral.condolencesWomen}`)
-  if (hasSeparate) {
-    if (funeral.condolencesMen) parts.push(`للرجال: ${funeral.condolencesMen}`)
-    if (funeral.condolencesWomen) parts.push(`للنساء: ${funeral.condolencesWomen}`)
-  }
-  return parts.join(" | ")
-}
-
 export async function archiveExport({ data, archiveKey, exportKind, jpegDataUrl }: ArchivePayload): Promise<{ publicId?: string }> {
   if (!archiveKey || !data.deceased.name.trim()) return {}
 
@@ -66,7 +48,7 @@ export async function archiveExport({ data, archiveKey, exportKind, jpegDataUrl 
   form.set("templateId", data.templateId)
   form.set("exportKind", exportKind)
   form.set("deathPlaceNote", data.deceased.deathPlaceNote ?? "")
-  form.set("condolencesInfo", condolencesSummary(data.funeral))
+  form.set("condolencesInfo", condolenceLines(data).join(" | "))
 
   const response = await fetch("/api/archive", { method: "POST", body: form })
   const result = (await response.json().catch(() => null)) as { publicId?: string } | null

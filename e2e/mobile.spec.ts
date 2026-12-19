@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import { expect, openEditor, test } from "./fixtures"
 
 test.beforeEach(async ({ page }) => {
@@ -35,3 +36,44 @@ test("قائمة التحميل تجمع الصيغ الثلاث تحت المع
     await expect(page.getByRole("menuitem", { name })).toBeVisible()
   }
 })
+
+const KEYBOARD_HEIGHT = 380
+
+/** Playwright لا يفتح لوحة مفاتيح، فتُحاكى بتصغير visualViewport كما يفعل المتصفح الحقيقي. */
+async function openKeyboard(page: Page, offsetTop: number) {
+  await page.evaluate(
+    ([keyboard, top]) => {
+      const vv = window.visualViewport!
+      Object.defineProperty(vv, "height", { configurable: true, get: () => window.innerHeight - keyboard })
+      Object.defineProperty(vv, "offsetTop", { configurable: true, get: () => top })
+      vv.dispatchEvent(new Event("resize"))
+    },
+    [KEYBOARD_HEIGHT, offsetTop]
+  )
+  await page.waitForTimeout(300)
+}
+
+// offsetTop > 0: المتصفح زحلق المنطقة المرئية بنفسه قبل أن تتحرّك اللوحة.
+for (const offsetTop of [0, 200]) {
+  test(`حقل الكتابة يبقى ظاهراً فوق لوحة المفاتيح مع ستة أخوال (زحلقة ${offsetTop})`, async ({ page }) => {
+    await page.getByRole("button", { name: "إضافة فئة" }).click()
+    await page.locator("select:visible").selectOption({ label: "أخواله" })
+    for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "إضافة اسم" }).click()
+    const names = page.locator('input[placeholder="الاسم"]:visible')
+    await expect(names).toHaveCount(6)
+
+    await names.first().focus()
+    await openKeyboard(page, offsetTop)
+    const visible = { top: offsetTop, bottom: offsetTop + page.viewportSize()!.height - KEYBOARD_HEIGHT }
+
+    for (const index of [0, 3, 5]) {
+      await names.nth(index).focus()
+      await page.waitForTimeout(100)
+      const field = (await names.nth(index).boundingBox())!
+      expect(field.y).toBeGreaterThan(visible.top)
+      expect(field.y + field.height).toBeLessThan(visible.bottom)
+    }
+    const close = (await page.getByRole("button", { name: "إغلاق" }).first().boundingBox())!
+    expect(close.y).toBeGreaterThanOrEqual(visible.top)
+  })
+}

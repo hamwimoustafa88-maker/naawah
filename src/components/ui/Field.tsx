@@ -7,7 +7,7 @@ import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, SelectHTMLAtt
 // مُصدَّرة عمداً: FontPicker.tsx (قائمة خطوط مخصّصة بمعاينة hover، بديلة عن <select>
 // الأصلي في هذه الحالة تحديداً) تحتاج نفس شكل الحقل القياسي دون تكرار السلسلة.
 export const FIELD_BASE =
-  "w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-foreground placeholder:text-black/35 focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
+  "w-full rounded-lg border border-black/25 bg-white px-3 py-2 text-sm text-foreground placeholder:text-black/50 focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
 
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1.5 block text-sm font-medium text-foreground", className)} {...props} />
@@ -30,7 +30,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
         {children}
       </select>
       {/* السهم مثبَّت يسار الحقل (الجهة الختامية في RTL) — pointer-events-none لئلا يحجب النقر */}
-      <ChevronDown size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-black/45" />
+      <ChevronDown size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-black/65" />
     </div>
   )
 }
@@ -70,7 +70,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
-        checked ? "border-accent bg-accent text-white" : "border-black/15 bg-white text-foreground hover:bg-black/5",
+        checked ? "border-accent bg-accent text-white" : "border-black/25 bg-white text-foreground hover:bg-black/5",
         className
       )}
     >
@@ -84,7 +84,7 @@ export function FieldGroup({ label, children, hint }: { label: string; children:
     <div>
       <Label>{label}</Label>
       {children}
-      {hint && <p className="mt-1 text-xs text-black/45">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}
     </div>
   )
 }

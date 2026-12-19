@@ -1,7 +1,7 @@
 "use client"
 
 import { create } from "zustand"
-import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, createEmptyRelativeGroup } from "@/lib/obituary/defaults"
+import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, createEmptyRelativeGroup, insertRelativeGroup, todayISO } from "@/lib/obituary/defaults"
 import type { BulkNameEntry } from "@/lib/obituary/bulkNames"
 import type { FitStatus } from "@/lib/obituary/exportChecks"
 import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
@@ -28,10 +28,11 @@ interface EditorState {
    * القرابة الثابتة في createEmptyData() أسفل — تقييم الوحدة يحدث في بيئتين
    * (SSR + hydration)، فمعرّف عشوائي هنا يُنتج قيمتين مختلفتين ويكسر hydration.
    * القيمة الحقيقية تُحسم بعد التركيب في useObituaryAutosave (معرّف آخر نعوة محفوظة،
-   * أو regenerateArchiveKey() إن لم توجد) ثم تتجدّد مع كل نعوة جديدة (reset/loadData/loadSample).
+   * أو startNewObituary() إن لم توجد) ثم تتجدّد مع كل نعوة جديدة (reset/loadData/loadSample).
    */
   archiveKey: string
-  regenerateArchiveKey: () => void
+  /** أول فتح للمحرر بلا نعوة محفوظة: معرّف جديد وتواريخ اليوم، بلا مسح ما كُتب قبل اكتمال التحميل. */
+  startNewObituary: () => void
 
   /** انتهت محاولة استعادة آخر نعوة محفوظة — TemplateFromQuery ينتظرها كي لا تُلغي الاستعادة قالب الرابط. */
   draftsReady: boolean
@@ -89,10 +90,9 @@ interface EditorState {
  * ابنته، شقيقه، شقيقته) — عكس قرار سابق كان يبقيها فارغة تماماً؛ كل فئة تبدأ بعضو
  * واحد فارغ (بلا اسم) فلا تُطبع كسطر في النعوة قبل تعبئتها فعلاً (راجع الفلترة على
  * الاسم الفارغ في relativesBlocks بـrender.ts). ترتيبها هنا ثابت دائماً في مقدّمة
- * `relatives[]`؛ أي فئة أخرى يضيفها المستخدم لاحقاً عبر "إضافة فئة قرابة" تُلحَق
- * بعدها (Append-only في addRelativeGroup) بلا تعارض في الترتيب.
- * تاريخ الوفاة وتاريخ الصلاة والدفن كلاهما بلا قيمة افتراضية — يُملآن بتاريخ اليوم
- * عند أول تركيز على الحقل المعني فقط (راجع Step1Deceased.tsx وStep2Funeral.tsx)، لا تلقائياً هنا.
+ * `relatives[]`؛ أي فئة أخرى يضيفها المستخدم لاحقاً عبر "إضافة فئة قرابة" تُدرَج
+ * في موضعها من الترتيب الأساسي (insertRelativeGroup في defaults.ts).
+ * التاريخان فارغان هنا عمداً رغم أن الافتراضي هو اليوم — راجع withDefaultDates أدناه.
  */
 export function createEmptyData(): ObituaryData {
   return {
@@ -107,9 +107,13 @@ export function createEmptyData(): ObituaryData {
     },
     funeral: {
       prayerLocation: "",
+      burialDateISO: "",
       // مفعّل افتراضياً بطلب صريح — بلا اعتماد على اقتراح القالب (template.showPrintFooter)
       // كما كان سابقاً (راجع printFooterText في render.ts: printFooterEnabled ?? templateSuggestsFooter).
       printFooterEnabled: true,
+      condolencesShared: true,
+      condolencesMenDetails: {},
+      condolencesWomenDetails: {},
     },
     // id ثابت صريح (لا crypto.randomUUID() الافتراضي) لكل فئة من الست — إلزامي هنا
     // تحديداً لأن createEmptyData() تُستدعى عند تقييم الوحدة (module) في تعريف متجر
@@ -133,6 +137,19 @@ export function createEmptyData(): ObituaryData {
   }
 }
 
+/**
+ * يملأ تاريخي الوفاة والدفن الفارغين بتاريخ اليوم. منفصلة عن createEmptyData() لأن
+ * تلك تُنفَّذ على الخادم أيضاً: صفحة /create مبنية مسبقاً، فيُثبَّت فيها تاريخ البناء
+ * ويختلف عن تاريخ المتصفح (hydration mismatch). تُستدعى من جهة العميل فقط.
+ */
+export function withDefaultDates(data: ObituaryData, dateISO: string = todayISO()): ObituaryData {
+  return {
+    ...data,
+    deceased: { ...data.deceased, deathDateISO: data.deceased.deathDateISO || dateISO },
+    funeral: { ...data.funeral, burialDateISO: data.funeral.burialDateISO || dateISO },
+  }
+}
+
 export const useEditorStore = create<EditorState>((set) => ({
   data: createEmptyData(),
 
@@ -153,7 +170,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   setFitStatus: (fitStatus) => set((s) => (s.fitStatus === fitStatus ? s : { fitStatus })),
 
   archiveKey: "",
-  regenerateArchiveKey: () => set({ archiveKey: crypto.randomUUID() }),
+  startNewObituary: () => set((s) => ({ data: withDefaultDates(s.data), archiveKey: crypto.randomUUID() })),
 
   draftsReady: false,
   draftSaveFailed: false,
@@ -195,7 +212,7 @@ export const useEditorStore = create<EditorState>((set) => ({
     // كل فئة تُضاف تبدأ بعضو واحد جاهز للتعديل مباشرة (لا زر "إضافة اسم" فارغ) —
     // createEmptyRelativeGroup تتكفّل بهذا (بعضوين جاهزين لـ"الوالدين" تحديداً).
     const group = createEmptyRelativeGroup(categoryKey)
-    set((s) => ({ data: { ...s.data, relatives: [...s.data.relatives, group] } }))
+    set((s) => ({ data: { ...s.data, relatives: insertRelativeGroup(s.data.relatives, group) } }))
     return group.id
   },
 
@@ -264,6 +281,6 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   // نعوة جديدة = ملف أرشيف جديد في Drive — تجديد archiveKey مع كل استبدال كامل للبيانات.
   loadSample: () => set({ data: SAMPLE_OBITUARY_DATA, archiveKey: crypto.randomUUID() }),
-  reset: () => set({ data: createEmptyData(), archiveKey: crypto.randomUUID() }),
+  reset: () => set({ data: withDefaultDates(createEmptyData()), archiveKey: crypto.randomUUID() }),
   loadData: (data) => set({ data, archiveKey: crypto.randomUUID() }),
 }))

@@ -25,21 +25,21 @@ function PhotoSizeStepper({ value, onChange }: { value: number; onChange: (v: nu
         onClick={() => onChange(clamp(value - PHOTO_SIZE_SCALE_STEP))}
         disabled={value <= PHOTO_SIZE_SCALE_MIN}
         aria-label="تصغير الصورة"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/15 hover:bg-black/5 disabled:opacity-30"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/25 hover:bg-black/5 disabled:opacity-30"
       >
         <Minus size={14} />
       </button>
-      <span className="w-11 shrink-0 text-center text-xs tabular-nums text-black/60">{Math.round(value * 100)}%</span>
+      <span className="w-11 shrink-0 text-center text-xs tabular-nums text-black/75">{Math.round(value * 100)}%</span>
       <button
         type="button"
         onClick={() => onChange(clamp(value + PHOTO_SIZE_SCALE_STEP))}
         disabled={value >= PHOTO_SIZE_SCALE_MAX}
         aria-label="تكبير الصورة"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/15 hover:bg-black/5 disabled:opacity-30"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/25 hover:bg-black/5 disabled:opacity-30"
       >
         <Plus size={14} />
       </button>
-      <span className="text-xs text-black/45">حجم الصورة</span>
+      <span className="text-xs text-black/65">حجم الصورة</span>
     </div>
   )
 }
@@ -87,7 +87,7 @@ export function PhotoUpload() {
             onClick={() => update({ photoDataUrl: undefined, photoCrop: undefined, photoSizeScale: undefined })}
             // مكبَّر ١٤٠٪ عن حجمه الأصلي بطلب صريح (كان صغيراً جداً) — scale بدل
             // تكبير size/padding يدوياً، فيحافظ على تناسق الشكل (أيقونة+حشوة+ظل) تماماً.
-            className="absolute -left-2 -top-2 scale-[1.4] rounded-full bg-white p-1 text-black/50 shadow hover:text-red-600"
+            className="absolute -left-2 -top-2 scale-[1.4] rounded-full bg-white p-1 text-black/70 shadow hover:text-red-600"
             aria-label="حذف الصورة"
           >
             <X size={14} />
@@ -101,12 +101,12 @@ export function PhotoUpload() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="flex h-24 w-18 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-black/25 text-black/40 hover:border-accent hover:text-accent"
+            className="flex h-24 w-18 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-black/25 text-black/60 hover:border-accent hover:text-accent"
           >
             <ImagePlus size={18} />
             <span className="text-[10px]">إضافة</span>
           </button>
-          <p className="text-xs leading-relaxed text-black/45">
+          <p className="text-xs leading-relaxed text-black/65">
             تُعرض دائماً داخل إطار طولي ثابت (٧×١٠سم تقريباً) بصرف النظر عن اتجاه الصورة —
             يمكن تكبيرها وتحريكها ضمن الإطار بعد رفعها.
             <br />
@@ -120,7 +120,7 @@ export function PhotoUpload() {
           مفيد لتقليل الاستهلاك الرأسي للمساحة الذي يُسرِّع تفعيل تصغير auto-fit.
           يظهر فقط عند وجود صورة. */}
       {photoDataUrl && (
-        <label className="mt-2 flex items-center gap-2 text-xs text-black/60">
+        <label className="mt-2 flex items-center gap-2 text-xs text-black/75">
           <input
             type="checkbox"
             checked={photoSideBySide}

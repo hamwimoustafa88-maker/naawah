@@ -92,10 +92,10 @@ function PersonRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
-      className="flex flex-col gap-1.5 rounded-lg border border-black/10 bg-white p-2.5"
+      className="flex flex-col gap-1.5 rounded-lg border border-black/20 bg-white p-2.5"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" {...attributes} {...listeners} className="cursor-grab text-black/30 hover:text-black/60">
+        <button type="button" {...attributes} {...listeners} className="cursor-grab text-black/50 hover:text-black/80">
           <GripVertical size={16} />
         </button>
         <HonorificSelect
@@ -120,7 +120,7 @@ function PersonRow({
         {allowSpouse && (
           <Toggle label={spouse.noun} checked={showSpouse} onChange={setShowSpouse} className="shrink-0" />
         )}
-        <button type="button" onClick={() => removePerson(groupId, person.id)} className="shrink-0 text-black/30 hover:text-red-600">
+        <button type="button" onClick={() => removePerson(groupId, person.id)} className="shrink-0 text-black/50 hover:text-red-600">
           <Trash2 size={16} />
         </button>
       </div>
@@ -182,7 +182,7 @@ export function AddRelativeCategoryField({ onAdded }: { onAdded?: (groupId: stri
 
   return (
     <div className="flex items-center gap-3">
-      <Plus size={16} className="shrink-0 text-black/40" />
+      <Plus size={16} className="shrink-0 text-black/60" />
       <Select
         value=""
         onChange={(e) => {
@@ -304,7 +304,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
             type="button"
             {...attributes}
             {...listeners}
-            className="cursor-grab text-black/30 hover:text-black/60"
+            className="cursor-grab text-black/50 hover:text-black/80"
             aria-label="ترتيب فئة القرابة"
           >
             <GripVertical size={16} />
@@ -323,7 +323,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
               aria-label="لصق عدة أسماء"
               aria-expanded={showBulk}
               title="لصق عدة أسماء"
-              className="text-black/30 hover:text-accent"
+              className="text-black/50 hover:text-accent"
             >
               <ClipboardList size={16} />
             </button>
@@ -333,7 +333,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
             onClick={() => addPerson(groupId)}
             aria-label="إضافة اسم"
             title="إضافة اسم"
-            className="text-black/30 hover:text-accent"
+            className="text-black/50 hover:text-accent"
           >
             <Plus size={16} />
           </button>
@@ -342,7 +342,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
             onClick={() => removeRelativeGroup(groupId)}
             aria-label="حذف فئة القرابة"
             title="حذف فئة القرابة"
-            className="text-black/30 hover:text-red-600"
+            className="text-black/50 hover:text-red-600"
           >
             <Trash2 size={16} />
           </button>

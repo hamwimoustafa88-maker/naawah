@@ -82,7 +82,7 @@ function DownloadMenu({
           role="menu"
           aria-label="صيغة التحميل"
           onKeyDown={moveFocus}
-          className="absolute start-0 bottom-full z-20 mb-1.5 flex w-44 flex-col rounded-lg border border-black/10 bg-white p-1 text-foreground shadow-lg"
+          className="absolute start-0 bottom-full z-20 mb-1.5 flex w-44 flex-col rounded-lg border border-black/20 bg-white p-1 text-foreground shadow-lg"
         >
           {DOWNLOAD_OPTIONS.map(({ kind, label, Icon }) => (
             <button
@@ -129,16 +129,16 @@ export function ExportActions({ stacked = false, settingsButton }: { stacked?: b
 
 export function ExportBar() {
   return (
-    <div className="flex flex-col gap-3 border-t border-black/10 pt-4">
+    <div className="flex flex-col gap-3 border-t border-black/20 pt-4">
       <ExportActions
         settingsButton={
           <div className="min-w-0 flex-auto">
-            <TextSettingsPanel triggerClassName="inline-flex h-8 w-full items-center justify-center whitespace-nowrap rounded-lg border border-black/15 px-2 text-xs font-medium text-foreground transition-colors hover:bg-black/5" />
+            <TextSettingsPanel triggerClassName="inline-flex h-8 w-full items-center justify-center whitespace-nowrap rounded-lg border border-black/25 px-2 text-xs font-medium text-foreground transition-colors hover:bg-black/5" />
           </div>
         }
       />
       <ExtraExportActions />
-      <p className="text-xs leading-relaxed text-black/45">
+      <p className="text-xs leading-relaxed text-black/65">
         ملاحظة هامة: باستخدامك لهذا التطبيق فإنك تتعهد بصحة المعلومات والبيانات الواردة في تصميم النعوة.
         عند التصدير تُحفظ نسخة من النعوة في أرشيف الموقع (<Link href="/privacy" prefetch={false} className="underline">التفاصيل</Link>).
       </p>

@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import { listSavedObituaries, requestDurableStorage, saveObituary } from "@/lib/drafts/savedObituaries"
 import type { ObituaryData } from "@/lib/obituary/types"
-import { createEmptyData, useEditorStore } from "@/store/editorStore"
+import { createEmptyData, useEditorStore, withDefaultDates } from "@/store/editorStore"
 
 // قصيرة عمداً: Chrome يلغي كتابة IndexedDB التي تبدأ أثناء تدمير الصفحة (إغلاق/إعادة تحميل)،
 // فهذه المهلة هي النافذة الوحيدة التي قد يضيع فيها آخر تعديل.
@@ -11,12 +11,12 @@ const SAVE_DELAY_MS = 200
 
 // القالب مستثنى: فتح /create?template=… يغيّره قبل أي كتابة، وذلك لا يجعل النعوة تستحق الحفظ.
 const blankFingerprint = (data: ObituaryData) => JSON.stringify({ ...data, templateId: "" })
-const BLANK_OBITUARY = blankFingerprint(createEmptyData())
 
 /** الاسم والصورة يحسمان معظم الحالات قبل تسلسل البيانات، فالفحص يعمل مع كل تغيّر في المتجر. */
 export function isBlankObituary(data: ObituaryData): boolean {
   if (data.deceased.name || data.deceased.photoDataUrl) return false
-  return blankFingerprint(data) === BLANK_OBITUARY
+  // يُقارَن بتاريخ النعوة نفسها لا بتاريخ اليوم: محرر بقي مفتوحاً بعد منتصف الليل لا يصير "غير فارغ".
+  return blankFingerprint(data) === blankFingerprint(withDefaultDates(createEmptyData(), data.deceased.deathDateISO))
 }
 
 // النعوة الفارغة لا تُحفظ، فبعد المسح كانت إعادة الفتح تستعيد النعوة السابقة من جديد.
@@ -93,7 +93,7 @@ export function useObituaryAutosave() {
         if (cancelled) return
         const latest = shouldStartBlank() ? undefined : saved[0]
         if (latest) getState().openObituary(latest.id, latest.data)
-        else if (!getState().archiveKey) getState().regenerateArchiveKey()
+        else if (!getState().archiveKey) getState().startNewObituary()
         setState({ draftsReady: true })
       })
 

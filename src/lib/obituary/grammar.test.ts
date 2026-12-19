@@ -5,12 +5,12 @@ import { relativeCategoryLabel, renderPersonCore, renderRelativeList, renderRela
 import { guideFieldValues } from "./guideFill"
 import { calculateAge, formatDualDate, formatWeekdayName, toNumerals } from "./hijri"
 import {
-  closingDua, deceasedNameLine, defaultFamiliesLine, familiesLine, funeralSentence, identityLine, marhoomWord, mourningLine, relativesBlocks, shareMessage,
+  closingDua, condolenceLines, deceasedNameLine, defaultFamiliesLine, familiesLine, funeralSentence, identityLine, marhoomWord, mourningLine, relativesBlocks, shareMessage,
 } from "./render"
 import { parseBulkNames } from "./bulkNames"
 import { exportIssues } from "./exportChecks"
-import { SAMPLE_OBITUARY_DATA } from "./defaults"
-import type { ObituaryData, Person } from "./types"
+import { createEmptyRelativeGroup, insertRelativeGroup, SAMPLE_OBITUARY_DATA } from "./defaults"
+import type { FuneralInfo, ObituaryData, Person, RelativeCategoryKey, RelativeGroup } from "./types"
 
 describe("guideFieldValues — تعبئة صيغ الأدلّة من نعوة محفوظة", () => {
   const data: ObituaryData = {
@@ -686,5 +686,90 @@ describe("relativesBlocks — فئة 'الوالدين' الموحّدة تُط�
     const blocks = relativesBlocks(data)
     expect(blocks).toHaveLength(1)
     expect(blocks[0].label).toBe("والده")
+  })
+})
+
+describe("insertRelativeGroup — ترتيب النعوة لا يتبع ترتيب الإضافة", () => {
+  const orderAfterAdding = (...keys: RelativeCategoryKey[]) =>
+    keys
+      .reduce<RelativeGroup[]>((groups, key) => insertRelativeGroup(groups, createEmptyRelativeGroup(key)), [])
+      .map((g) => g.categoryKey)
+
+  it("أخواله قبل أحفاده ولو أُضيف الأحفاد أولاً", () => {
+    expect(orderAfterAdding("parents", "sisters", "grandchildren", "uncles_maternal")).toEqual([
+      "parents", "sisters", "uncles_maternal", "grandchildren",
+    ])
+  })
+
+  it("الفئات المخصّصة تبقى في الأسفل بترتيب إضافتها", () => {
+    expect(orderAfterAdding("custom", "co_inlaws", "custom", "uncles_paternal")).toEqual([
+      "uncles_paternal", "co_inlaws", "custom", "custom",
+    ])
+  })
+
+  it("لا يعيد ترتيب ما رتّبه المستخدم يدوياً", () => {
+    const manual = (["sisters", "parents"] as const).map((key) => createEmptyRelativeGroup(key))
+    expect(insertRelativeGroup(manual, createEmptyRelativeGroup("uncles_paternal")).map((g) => g.categoryKey)).toEqual([
+      "sisters", "parents", "uncles_paternal",
+    ])
+  })
+})
+
+describe("عدلاؤه/عدلاؤها", () => {
+  const member: Person = { id: "1", name: "سامي كرم", isDeceased: false, gender: "male" }
+
+  it("تتصرّف حسب جنس الفقيد وعدد الأعضاء", () => {
+    expect(relativeCategoryLabel("co_inlaws", "male", [member, member])).toBe("عدلاؤه")
+    expect(relativeCategoryLabel("co_inlaws", "female", [member, member])).toBe("عدلاؤها")
+    expect(relativeCategoryLabel("co_inlaws", "male", [member])).toBe("عديله")
+  })
+
+  it("نعوة محفوظة بفئة أزواج شقيقاته تبقى بتسميتها الصحيحة", () => {
+    expect(relativeCategoryLabel("inlaws_sisters", "male", [member, member])).toBe("أزواج شقيقاته")
+  })
+})
+
+describe("condolenceLines — موعد ومكان التعزية", () => {
+  const withFuneral = (funeral: Partial<FuneralInfo>, deathDateISO = "2026-12-19"): string[] =>
+    condolenceLines({
+      deceased: { gender: "male", name: "فلان", deathDateISO, hijriOffsetDays: 0, country: "لبنان", hasBasmala: false, hasInnaLillah: false },
+      funeral: { prayerLocation: "", ...funeral },
+      format: { numerals: "arabic-indic", months: "levantine", dateOrder: "hijri-first" },
+      templateId: "modern-minimal",
+      relatives: [],
+    })
+
+  it("اليومان التاليان للوفاة تلقائياً مع القاعة والمكان والوقت", () => {
+    expect(withFuneral({
+      condolencesShared: true,
+      condolencesMenDetails: { hallName: "قاعة عمر بن الخطاب", venue: "مسجد الإمام علي", timeNote: "بعد صلاة العصر" },
+    })).toEqual([
+      "للرجال والنساء: يومي الأحد ٢٠ والاثنين ٢١ كانون الأول ٢٠٢٦م بعد صلاة العصر في قاعة عمر بن الخطاب، مسجد الإمام علي",
+    ])
+  })
+
+  it("ساعات محددة ويومان في شهرين مختلفين", () => {
+    expect(withFuneral({
+      condolencesShared: true,
+      condolencesMenDetails: { venue: "في منزل الفقيد", byHours: true, timeFrom: "16:30", timeTo: "19:00" },
+    }, "2026-12-30")).toEqual([
+      "للرجال والنساء: يومي الخميس ٣١ كانون الأول ٢٠٢٦م والجمعة ١ كانون الثاني ٢٠٢٧م من الساعة ٤:٣٠ عصراً حتى الساعة ٧ مساءً في منزل الفقيد",
+    ])
+  })
+
+  it("مسح اليوم الثاني يطبع يوماً واحداً", () => {
+    expect(withFuneral({ condolencesMenDetails: { secondDateISO: "", venue: "المنزل" } })).toEqual([
+      "للرجال: يوم الأحد ٢٠ كانون الأول ٢٠٢٦م في المنزل",
+    ])
+  })
+
+  it("الأيام المقترحة لا تُطبع وحدها", () => {
+    expect(withFuneral({ condolencesShared: true, condolencesMenDetails: {}, condolencesWomenDetails: {} })).toEqual([])
+  })
+
+  it("نعوة محفوظة قبل هذه الحقول تُطبع بنصّها كما هو", () => {
+    expect(withFuneral({ condolencesGeneral: "تُقبل التعازي", condolencesMen: "في مسجد الحمراء", condolencesWomen: "في المنزل" })).toEqual([
+      "تُقبل التعازي", "للرجال: في مسجد الحمراء", "للنساء: في المنزل",
+    ])
   })
 })

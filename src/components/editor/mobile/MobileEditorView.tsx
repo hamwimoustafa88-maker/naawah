@@ -134,7 +134,7 @@ export function MobileEditorView() {
         if (group.id === "relatives") {
           return (
             <div key={group.id}>
-              <p className="mb-2 text-xs font-bold text-black/50">{group.label}</p>
+              <p className="mb-2 text-xs font-bold text-black/70">{group.label}</p>
               <div className="grid grid-cols-4 gap-2.5">
                 {relatives.map((g) =>
                   renderChip(
@@ -154,7 +154,7 @@ export function MobileEditorView() {
         if (sections.length === 0) return null
         return (
           <div key={group.id}>
-            <p className="mb-2 text-xs font-bold text-black/50">{group.label}</p>
+            <p className="mb-2 text-xs font-bold text-black/70">{group.label}</p>
             <div className="grid grid-cols-4 gap-2.5">
               {sections.map((s) => renderChip(`static:${s.id}`, s.icon, s.title))}
             </div>
@@ -206,7 +206,7 @@ export function MobileEditorView() {
           type="button"
           disabled={!prevId}
           onClick={() => prevId && goTo(prevId)}
-          className="text-sm font-medium text-black/55 disabled:opacity-30"
+          className="text-sm font-medium text-black/70 disabled:opacity-30"
         >
           ← السابق
         </button>
@@ -265,7 +265,7 @@ export function MobileEditorView() {
         }
       />
       <ExtraExportActions />
-      <p className="text-xs leading-relaxed text-black/45">
+      <p className="text-xs leading-relaxed text-black/65">
         عند التصدير تُحفظ نسخة من النعوة في أرشيف الموقع (<Link href="/privacy" prefetch={false} className="underline">التفاصيل</Link>).
       </p>
 

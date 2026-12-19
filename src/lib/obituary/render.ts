@@ -5,9 +5,9 @@ import {
   type RelativeTextPart,
 } from "./grammar"
 import { surnameFromWords } from "./familyNames"
-import { formatDualDate, formatWeekdayName } from "./hijri"
+import { addDaysISO, formatClock, formatDays, formatDualDate, formatWeekdayName } from "./hijri"
 import { CATEGORY_REQUIRES_DECEASED_GENDER, DEFAULT_PRINT_FOOTER_TEXT, MOURNING_OPENINGS, SINGLE_HIDDEN_RELATIVE_CATEGORIES } from "./defaults"
-import type { DeceasedInfo, FormatPrefs, FuneralInfo, ObituaryData, Person, RelativeCategoryKey, RelativeGroup } from "./types"
+import type { CondolenceDetails, DeceasedInfo, FormatPrefs, FuneralInfo, ObituaryData, Person, RelativeCategoryKey, RelativeGroup } from "./types"
 
 // تُستعمل فقط حين يُستدعى identityLine بلا format صريح (توافقاً مع استدعاءات
 // قديمة/اختبارات لا تمرّره — راجع تعليق identityLine أسفل). مطابقة لافتراضيات
@@ -237,6 +237,47 @@ export function prayerLocationLine(data: ObituaryData): string | null {
 /** سطر مكان الدفن وحده — "ويوارى الثرى في {مكان الدفن}" */
 export function burialLine(data: ObituaryData): string | null {
   return data.funeral.burialLocation ? `ويوارى الثرى في ${data.funeral.burialLocation}` : null
+}
+
+/** يوما التعزية: ما حدّده المستخدم، وإلا اليومان التاليان للوفاة. */
+export function condolenceDates(data: ObituaryData, details: CondolenceDetails): { first: string; second: string } {
+  const base = data.deceased.deathDateISO || data.funeral.burialDateISO || ""
+  return {
+    first: details.firstDateISO ?? addDaysISO(base, 1),
+    second: details.secondDateISO ?? addDaysISO(base, 2),
+  }
+}
+
+function condolenceTime(details: CondolenceDetails, format: FormatPrefs): string {
+  if (!details.byHours) return details.timeNote ?? ""
+  return [
+    details.timeFrom && `من الساعة ${formatClock(details.timeFrom, format.numerals)}`,
+    details.timeTo && `حتى الساعة ${formatClock(details.timeTo, format.numerals)}`,
+  ].filter(Boolean).join(" ")
+}
+
+/** الأيام مقترحة تلقائياً، فلا تُطبع وحدها قبل أن يُدخل المستخدم مكاناً أو وقتاً أو نصاً. */
+function condolenceText(data: ObituaryData, details: CondolenceDetails | undefined, note: string | undefined): string {
+  const noteText = note?.trim() ?? ""
+  if (!details) return noteText
+  const place = [details.hallName, details.venue].map((p) => p?.trim()).filter(Boolean).join("، ").replace(/^في\s+/, "")
+  const time = condolenceTime(details, data.format)
+  if (!place && !time && !noteText) return ""
+  const { first, second } = condolenceDates(data, details)
+  const schedule = [formatDays([first, second], data.format), time, place && `في ${place}`].filter(Boolean).join(" ")
+  return [schedule, noteText].filter(Boolean).join("، ")
+}
+
+/** أسطر التعزية بترتيب طباعتها — يستهلكها الكانفاس وملخّص الأرشيف معاً. */
+export function condolenceLines(data: ObituaryData): string[] {
+  const { funeral } = data
+  const men = condolenceText(data, funeral.condolencesMenDetails, funeral.condolencesMen)
+  const women = condolenceText(data, funeral.condolencesWomenDetails, funeral.condolencesWomen)
+  const shared = men || women
+  const placed = funeral.condolencesShared
+    ? [shared && `للرجال والنساء: ${shared}`]
+    : [men && `للرجال: ${men}`, women && `للنساء: ${women}`]
+  return [funeral.condolencesGeneral, ...placed].filter((line): line is string => Boolean(line))
 }
 
 export function defaultClosingDua(gender: DeceasedInfo["gender"]): string {

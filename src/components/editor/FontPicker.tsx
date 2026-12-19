@@ -89,11 +89,11 @@ export function FontPicker({
         className={cn(FIELD_BASE, "flex items-center justify-between gap-2 text-right")}
       >
         <span className="truncate">{selectedLabel}</span>
-        <ChevronDown size={16} className="shrink-0 text-black/45" />
+        <ChevronDown size={16} className="shrink-0 text-black/65" />
       </button>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-black/15 bg-white py-1 shadow-lg">
+        <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-black/25 bg-white py-1 shadow-lg">
           <button
             type="button"
             {...previewProps(undefined)}

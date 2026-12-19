@@ -38,7 +38,7 @@ export function CustomTextOverride({
       {isCustom ? (
         <Textarea value={value ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={computedDefault} />
       ) : (
-        <p className="rounded-lg border border-dashed border-black/15 bg-black/2 px-3 py-2 text-sm text-black/50">
+        <p className="rounded-lg border border-dashed border-black/25 bg-black/2 px-3 py-2 text-sm text-black/70">
           {computedDefault}
         </p>
       )}

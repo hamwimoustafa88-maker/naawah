@@ -99,19 +99,19 @@ export function CountryPicker({
             "—"
           )}
         </span>
-        <ChevronDown size={16} className="shrink-0 text-black/45" />
+        <ChevronDown size={16} className="shrink-0 text-black/65" />
       </button>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-black/15 bg-white shadow-lg">
-          <div className="flex items-center gap-2 border-b border-black/10 px-3 py-2">
-            <Search size={14} className="shrink-0 text-black/40" />
+        <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-black/25 bg-white shadow-lg">
+          <div className="flex items-center gap-2 border-b border-black/20 px-3 py-2">
+            <Search size={14} className="shrink-0 text-black/60" />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="ابحث عن دولة…"
-              className="w-full text-sm outline-none placeholder:text-black/35"
+              className="w-full text-sm outline-none placeholder:text-black/50"
             />
           </div>
           <div className="max-h-56 overflow-y-auto py-1">
@@ -133,7 +133,7 @@ export function CountryPicker({
                 <span className="truncate">{c.name}</span>
               </button>
             ))}
-            {filtered.length === 0 && <p className="px-3 py-2 text-xs text-black/40">لا نتائج مطابقة</p>}
+            {filtered.length === 0 && <p className="px-3 py-2 text-xs text-black/60">لا نتائج مطابقة</p>}
             <button
               type="button"
               onClick={() => {
@@ -141,7 +141,7 @@ export function CountryPicker({
                 setOpen(false)
                 setQuery("")
               }}
-              className="block w-full border-t border-black/10 px-3 py-1.5 text-right text-sm text-accent hover:bg-accent/10"
+              className="block w-full border-t border-black/20 px-3 py-1.5 text-right text-sm text-accent hover:bg-accent/10"
             >
               دولة أخرى (كتابة حرّة)…
             </button>

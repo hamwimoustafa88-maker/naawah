@@ -56,6 +56,7 @@ const RELATIVE_LABELS: Record<Exclude<RelativeCategoryKey, "custom">, Record<Gen
   inlaws_sons: { male: "أصهاره", female: "أصهارها" },
   inlaws_daughters: { male: "أصهاره لبناته", female: "أصهارها لبناتها" },
   inlaws_sisters: { male: "أزواج شقيقاته", female: "أزواج شقيقاتها" },
+  co_inlaws: { male: "عدلاؤه", female: "عدلاؤها" },
 }
 
 /**
@@ -77,6 +78,7 @@ const SINGULAR_LABELS_FIXED: Partial<Record<RelativeCategoryKey, Record<Gender, 
   inlaws_sons: { male: "صهره", female: "صهرها" },
   inlaws_daughters: { male: "صهره لابنته", female: "صهرها لابنتها" },
   inlaws_sisters: { male: "زوج شقيقته", female: "زوج شقيقتها" },
+  co_inlaws: { male: "عديله", female: "عديلها" },
 }
 
 /**

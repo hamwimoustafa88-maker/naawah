@@ -37,6 +37,10 @@ export function honorificForGender(honorific: string | undefined, gender: Gender
   return gender === "male" ? match.male : match.female
 }
 
+/**
+ * ترتيب هذه القائمة هو ترتيب الفئات في النعوة نفسها: الفئة المضافة تُدرَج في موضعها
+ * هنا لا في آخر القائمة (راجع insertRelativeGroup)، و"custom" آخرها دائماً.
+ */
 export const RELATIVE_CATEGORY_OPTIONS: {
   key: RelativeCategoryKey
   labelMale: string
@@ -49,18 +53,18 @@ export const RELATIVE_CATEGORY_OPTIONS: {
     { key: "daughters", labelMale: "بناته", labelFemale: "بناتها" },
     { key: "brothers", labelMale: "أشقاؤه", labelFemale: "أشقاؤها" },
     { key: "sisters", labelMale: "شقيقاته", labelFemale: "شقيقاتها" },
-    { key: "grandchildren", labelMale: "أحفاده", labelFemale: "أحفادها" },
     { key: "uncles_paternal", labelMale: "أعمامه", labelFemale: "أعمامها" },
     { key: "uncles_maternal", labelMale: "أخواله", labelFemale: "أخوالها" },
     { key: "aunts_paternal", labelMale: "عماته", labelFemale: "عماتها" },
     { key: "aunts_maternal", labelMale: "خالاته", labelFemale: "خالاتها" },
+    { key: "grandchildren", labelMale: "أحفاده", labelFemale: "أحفادها" },
     { key: "cousins_paternal", labelMale: "أبناء أعمامه", labelFemale: "أبناء أعمامها" },
     { key: "cousins_maternal", labelMale: "أبناء أخواله", labelFemale: "أبناء أخوالها" },
     { key: "nephews_brothers", labelMale: "أبناء أشقائه", labelFemale: "أبناء أشقائها" },
     { key: "nephews_sisters", labelMale: "أبناء شقيقاته", labelFemale: "أبناء شقيقاتها" },
     { key: "inlaws_sons", labelMale: "أصهاره", labelFemale: "أصهارها" },
     { key: "inlaws_daughters", labelMale: "أصهاره لبناته", labelFemale: "أصهارها لبناتها" },
-    { key: "inlaws_sisters", labelMale: "أزواج شقيقاته", labelFemale: "أزواج شقيقاتها" },
+    { key: "co_inlaws", labelMale: "عدلاؤه", labelFemale: "عدلاؤها" },
     { key: "custom", labelMale: "فئة مخصّصة", labelFemale: "فئة مخصّصة" },
   ]
 
@@ -84,6 +88,7 @@ export const FIXED_GENDER_BY_CATEGORY: Partial<Record<RelativeCategoryKey, Gende
   inlaws_sons: "male",
   inlaws_daughters: "male",
   inlaws_sisters: "male",
+  co_inlaws: "male",
 }
 
 /**
@@ -132,6 +137,8 @@ const FAJR_WIDTH_PX = Math.round(18 * CM_TO_PX)
  * QURAN_VERSES — تغيير ذاك كان سيُصغّر نفس الآية أيضاً حين تُختار كمخطوطة رئيسية.
  */
 export const INNA_LILLAH_FOOTER_WIDTH_PX = Math.round(4.5 * CM_TO_PX)
+/** تضييق أفقي لعلامة الختام بلا تغيير ارتفاعها — بطلب صريح: الرسمة نفسها عريضة فتبدو ممطوطة. */
+export const INNA_LILLAH_FOOTER_SCALE_X = 0.85
 /**
  * المخطوطة القرآنية حين تُعرض مصغّرة في زاوية الصفحة العلوية بدل وسط الصفحة —
  * طرابلس وشمال لبنان حصراً (template.quranPlacement === "corner"): ~٤سم، بجانب
@@ -292,7 +299,7 @@ export const WORLD_COUNTRIES: { code: string; name: string }[] = [
   { code: "FJ", name: "فيجي" },
 ]
 
-/** تاريخ اليوم بصيغة ISO (YYYY-MM-DD) محلياً — يُستعمل كقيمة افتراضية لتاريخ الوفاة/الدفن. */
+/** تاريخ اليوم بصيغة ISO (YYYY-MM-DD) محلياً — القيمة الافتراضية لتاريخ الوفاة/الدفن. من جهة العميل فقط (راجع withDefaultDates في editorStore.ts). */
 export function todayISO(): string {
   const d = new Date()
   const y = d.getFullYear()
@@ -355,8 +362,23 @@ export function createEmptyRelativeGroup(categoryKey: RelativeCategoryKey, id: s
  * CATEGORY_REQUIRES_DECEASED_GENDER أعلاه لفلترة الجنس المطلوب أصلاً لكل منهما.
  */
 export const SINGLE_HIDDEN_RELATIVE_CATEGORIES: RelativeCategoryKey[] = [
-  "wives", "husband", "sons", "daughters", "grandchildren",
+  "wives", "husband", "sons", "daughters", "grandchildren", "co_inlaws",
 ]
+
+/** الفئة المهملة inlaws_sisters غائبة عن القائمة، فتأخذ موضع الفئة التي حلّت محلّها. */
+const categoryRank = (key: RelativeCategoryKey) =>
+  RELATIVE_CATEGORY_OPTIONS.findIndex((o) => o.key === (key === "inlaws_sisters" ? "co_inlaws" : key))
+
+/**
+ * يُدرج فئة جديدة بعد آخر فئة تسبقها أو تساويها في ترتيب RELATIVE_CATEGORY_OPTIONS،
+ * فلا يتبع ترتيب النعوة ترتيب الإضافة. الفئات الموجودة لا تُعاد مرتّبة، فيبقى أي
+ * ترتيب يدوي بالسحب كما هو.
+ */
+export function insertRelativeGroup(groups: RelativeGroup[], group: RelativeGroup): RelativeGroup[] {
+  const rank = categoryRank(group.categoryKey)
+  const index = groups.findLastIndex((g) => categoryRank(g.categoryKey) <= rank) + 1
+  return [...groups.slice(0, index), group, ...groups.slice(index)]
+}
 
 /** بيانات عرض أولية — إعادة بناء تقريبية لبنية المرفق الأول (الحاج محمود شهاب) لتغذية الكانفاس أثناء التطوير. */
 export const SAMPLE_OBITUARY_DATA: ObituaryData = {

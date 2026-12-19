@@ -59,7 +59,10 @@ export type RelativeCategoryKey =
   | "nephews_sisters"
   | "inlaws_sons"
   | "inlaws_daughters"
+  /** مهملة: لم تعد تُعرض في قائمة الإضافة (حلّت محلّها co_inlaws)، وتبقى لطباعة النعوات المحفوظة قبلها. */
   | "inlaws_sisters"
+  /** عدلاؤه/عدلاؤها */
+  | "co_inlaws"
   | "custom"
 
 export interface RelativeGroup {
@@ -178,6 +181,21 @@ export interface DeceasedInfo {
   photoSideBySide?: boolean
 }
 
+/** موعد ومكان التعزية — نصّه المطبوع يُركَّب في condolenceLines (render.ts). */
+export interface CondolenceDetails {
+  /** غائب = اليوم التالي للوفاة، "" = حذفه المستخدم. */
+  firstDateISO?: string
+  /** غائب = ثاني يوم بعد الوفاة، "" = حذفه المستخدم (تعزية يوم واحد). */
+  secondDateISO?: string
+  hallName?: string
+  venue?: string
+  timeNote?: string
+  /** ساعات محددة (timeFrom/timeTo بصيغة HH:MM) بدل timeNote. */
+  byHours?: boolean
+  timeFrom?: string
+  timeTo?: string
+}
+
 export interface FuneralInfo {
   institutionHeader?: string
   /** خط عريض للجهة الناعية — افتراضياً مفعّل (undefined يُعامل كـ true)، قابل للإلغاء. */
@@ -189,10 +207,14 @@ export interface FuneralInfo {
   burialDateISO?: string
   burialLocation?: string
   condolencesGeneral?: string
-  /** التعزية بمكان واحد للرجال والنساء معاً — إن مفعّل، condolencesGeneral2 وحده يُستعمل بعنوان "للرجال والنساء". */
+  /** التعزية بمكان واحد للرجال والنساء معاً — إن مفعّل، حقول الرجال وحدها تُستعمل بعنوان "للرجال والنساء". */
   condolencesShared?: boolean
+  /** نص حر يلي الموعد والمكان — كان الحقل الوحيد قبل condolencesMenDetails. */
   condolencesMen?: string
   condolencesWomen?: string
+  /** غائبة في النعوات المحفوظة قبل إضافتها: يُطبع نصّها الحر وحده بلا أيام مقترحة. */
+  condolencesMenDetails?: CondolenceDetails
+  condolencesWomenDetails?: CondolenceDetails
   /**
    * إطار (stroke) مربع حول قسم "التشييع والصلاة والدفن والتعزية" بالكامل (من
    * جملة التشييع حتى نهاية التعزية، بلا "ملاحظات إضافية")، لتركيز الانتباه على

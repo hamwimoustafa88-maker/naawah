@@ -38,7 +38,7 @@ export function IdentityFields() {
               "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
               deceased.gender === "male"
                 ? "border-accent bg-accent text-white"
-                : "border-black/15 bg-white text-foreground hover:bg-black/5"
+                : "border-black/25 bg-white text-foreground hover:bg-black/5"
             )}
           >
             ذكر
@@ -51,7 +51,7 @@ export function IdentityFields() {
               "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
               deceased.gender === "female"
                 ? "border-accent bg-accent text-white"
-                : "border-black/15 bg-white text-foreground hover:bg-black/5"
+                : "border-black/25 bg-white text-foreground hover:bg-black/5"
             )}
           >
             أنثى
@@ -117,7 +117,7 @@ export function MarhoomFields() {
                 aria-pressed={deceased.marhoomEnlarged ?? false}
                 title={deceased.marhoomEnlarged ? "تصغير إلى الحجم المعتاد" : "تكبير لحجم اسم الفقيد"}
                 aria-label={deceased.marhoomEnlarged ? "تصغير عبارة الترحّم إلى الحجم المعتاد" : "تكبير عبارة الترحّم لحجم اسم الفقيد"}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-black/15 hover:bg-black/5"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-black/25 hover:bg-black/5"
               >
                 {deceased.marhoomEnlarged ? <Minus size={16} /> : <Plus size={16} />}
               </button>
@@ -183,7 +183,7 @@ export function DeathDateFields() {
 
       {deceased.showDeathInfo && (
         <div className="grid grid-cols-2 gap-4">
-          <FieldGroup label="تاريخ الوفاة" hint="فارغ افتراضياً — انقر على الحقل ليُملأ بتاريخ اليوم مباشرة">
+          <FieldGroup label="تاريخ الوفاة" hint="تاريخ اليوم افتراضياً، ويمكن تغييره">
             <Input
               type="date"
               value={deceased.deathDateISO}
@@ -198,25 +198,25 @@ export function DeathDateFields() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="h-9 w-9 shrink-0 rounded-md border border-black/15 hover:bg-black/5"
+                className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
                 onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays - 1 })}
                 aria-label="تأخير يوم"
               >
                 −
               </button>
-              <div className="flex-1 rounded-lg border border-black/15 bg-white px-3 py-2 text-center text-sm">
+              <div className="flex-1 rounded-lg border border-black/25 bg-white px-3 py-2 text-center text-sm">
                 {hijriDisplay ?? "—"}
               </div>
               <button
                 type="button"
-                className="h-9 w-9 shrink-0 rounded-md border border-black/15 hover:bg-black/5"
+                className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
                 onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays + 1 })}
                 aria-label="تقديم يوم"
               >
                 +
               </button>
             </div>
-            <p className="mt-1 text-xs text-black/45">لضبط اختلاف الرؤية ±يوم</p>
+            <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم</p>
           </FieldGroup>
 
           <div className="col-span-2">
@@ -350,17 +350,17 @@ function CalligraphyScaleStepper({ value, onChange, label }: { value: number; on
         onClick={() => onChange(clamp(value - CALLIGRAPHY_SCALE_STEP))}
         disabled={value <= CALLIGRAPHY_SCALE_MIN}
         aria-label={`تصغير ${label}`}
-        className="h-7 w-7 shrink-0 rounded-md border border-black/15 text-sm hover:bg-black/5 disabled:opacity-30"
+        className="h-7 w-7 shrink-0 rounded-md border border-black/25 text-sm hover:bg-black/5 disabled:opacity-30"
       >
         −
       </button>
-      <span className="w-11 shrink-0 text-center text-xs tabular-nums text-black/60">{Math.round(value * 100)}%</span>
+      <span className="w-11 shrink-0 text-center text-xs tabular-nums text-black/75">{Math.round(value * 100)}%</span>
       <button
         type="button"
         onClick={() => onChange(clamp(value + CALLIGRAPHY_SCALE_STEP))}
         disabled={value >= CALLIGRAPHY_SCALE_MAX}
         aria-label={`تكبير ${label}`}
-        className="h-7 w-7 shrink-0 rounded-md border border-black/15 text-sm hover:bg-black/5 disabled:opacity-30"
+        className="h-7 w-7 shrink-0 rounded-md border border-black/25 text-sm hover:bg-black/5 disabled:opacity-30"
       >
         +
       </button>
@@ -398,7 +398,7 @@ export function QuranFields() {
       </FieldGroup>
 
       {deceased.quranVerseId === "custom" && (
-        <div className="flex flex-col gap-3 rounded-lg border border-black/10 bg-black/2 p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-black/20 bg-black/2 p-3">
           <FieldGroup label="ابدأ من آية جاهزة (اختياري)">
             <Select
               value=""
@@ -466,10 +466,10 @@ export function Step1Deceased() {
           <IdentityFields />
           <MarhoomFields />
           <DeathDateFields />
-          <div className="border-t border-black/10 pt-4">
+          <div className="border-t border-black/20 pt-4">
             <BirthInfoFields />
           </div>
-          <div className="border-t border-black/10 pt-4">
+          <div className="border-t border-black/20 pt-4">
             <PhotoUpload />
           </div>
         </div>

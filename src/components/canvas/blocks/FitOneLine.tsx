@@ -1,7 +1,7 @@
 "use client"
 
-// سطر واحد يملأ عرض حاويته بالضبط: يكبَّر النص القصير ليبلغ الحافتين، ويصغَّر الطويل
-// حتى لا ينكسر إلى سطر ثانٍ. الحجم يُحسب بقياس النص الفعلي (لا بعدد الحروف) لأن عرض
+// سطر واحد يتبع عرض حاويته: يكبَّر النص القصير، ويصغَّر الطويل حتى لا ينكسر إلى سطر
+// ثانٍ، ثم يُضرب الناتج في FOOTER_SCALE. الحجم يُحسب بقياس النص الفعلي (لا بعدد الحروف) لأن عرض
 // الحرف العربي يتغيّر مع الاتصال والخط. يُستعمل لفوتر المطبعة في ObituaryBlocks.tsx.
 
 import { useLayoutEffect, useRef } from "react"
@@ -11,6 +11,8 @@ import { useLayoutEffect, useRef } from "react"
 const MAX_FONT_PX = 28
 /** حدّ أدنى شكلي فقط: مهما طال النص يبقى السطر الواحد مضموناً بدل كسره إلى سطرين. */
 const MIN_FONT_EM = 0.05
+/** حجم الفوتر نسبةً إلى الحجم الذي يملأ العرض كاملاً — بطلب صريح (كان يملأ السطر). */
+const FOOTER_SCALE = 0.8
 /** هامش أمان: عرض النص لا يتناسب تماماً مع الحجم بسبب تقريب الخط، فيُترك جزء صغير فارغ. */
 const FIT_MARGIN = 0.99
 
@@ -34,7 +36,7 @@ export function FitOneLine({ text }: { text: string }) {
       if (natural === 0) return
       const maxEm = MAX_FONT_PX / parseFloat(getComputedStyle(span).fontSize)
       const em = Math.min(maxEm, Math.max(MIN_FONT_EM, (available / natural) * FIT_MARGIN))
-      span.style.fontSize = `${em}em`
+      span.style.fontSize = `${em * FOOTER_SCALE}em`
     }
 
     fit()

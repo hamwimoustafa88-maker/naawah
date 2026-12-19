@@ -25,6 +25,11 @@ function addDaysUTC(date: Date, days: number): Date {
   return copy
 }
 
+/** يزيد أياماً على تاريخ ISO ويعيده بالصيغة نفسها. */
+export function addDaysISO(iso: string, days: number): string {
+  return iso ? addDaysUTC(parseISODateUTC(iso), days).toISOString().slice(0, 10) : ""
+}
+
 /** يحوّل أي أرقام (غربية أو عربية-هندية) داخل نص إلى نظام الأرقام المطلوب. */
 export function toNumerals(str: string, system: NumeralSystem): string {
   return str.replace(/[0-9٠-٩]/g, (ch) => {
@@ -77,6 +82,29 @@ export function formatWeekdayName(isoDate: string): string {
   if (!isoDate) return ""
   const base = parseISODateUTC(isoDate)
   return new Intl.DateTimeFormat("ar", { weekday: "long", timeZone: "UTC" }).format(base)
+}
+
+/** أيام التعزية بصيغة مختصرة: "يومي الأحد ٢٠ والاثنين ٢١ كانون الأول ٢٠٢٦م". */
+export function formatDays(isoDates: string[], opts: Pick<DualDateOptions, "numerals" | "months">): string {
+  const days = isoDates.filter(Boolean).map((iso) => {
+    const date = parseISODateUTC(iso)
+    const monthName = (opts.months === "levantine" ? LEVANTINE_MONTHS : EGYPTIAN_MONTHS)[date.getUTCMonth()]
+    return { day: `${formatWeekdayName(iso)} ${date.getUTCDate()}`, monthYear: `${monthName} ${date.getUTCFullYear()}م` }
+  })
+  if (days.length === 0) return ""
+  const listed = days.map((d, i) =>
+    // الشهر المشترك يُذكر مرة واحدة بعد آخر يوم.
+    days[i + 1]?.monthYear === d.monthYear ? d.day : `${d.day} ${d.monthYear}`
+  )
+  return toNumerals(`${days.length > 1 ? "يومي" : "يوم"} ${listed.join(" و")}`, opts.numerals)
+}
+
+/** "16:30" ← "٤:٣٠ عصراً" */
+export function formatClock(time: string, numerals: NumeralSystem): string {
+  const [hour, minute] = time.split(":").map(Number)
+  const period = hour < 12 ? "صباحاً" : hour < 15 ? "ظهراً" : hour < 17 ? "عصراً" : "مساءً"
+  const clock = `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, "0")}` : ""}`
+  return `${toNumerals(clock, numerals)} ${period}`
 }
 
 export function calculateAge(birthISO: string, deathISO: string): number | null {

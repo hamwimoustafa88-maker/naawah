@@ -1,18 +1,19 @@
 // الكتل الدلالية المشتركة بين كل القوالب — القالب يبدّل الطبقة البصرية فقط
 // (توكنات + إطار)، بينما يبقى ترتيب المحتوى ومصدره واحداً هنا.
 
-import type { CSSProperties } from "react"
+import { Fragment, type CSSProperties } from "react"
 import { Calligraphy } from "@/components/canvas/Calligraphy"
 import { FitOneLine } from "@/components/canvas/blocks/FitOneLine"
 import {
-  BASMALA_WIDTH_PX, CALLIGRAPHY_DEFAULT_WIDTH_PX, INNA_LILLAH_FOOTER_WIDTH_PX, QURAN_CORNER_WIDTH_PX, QURAN_VERSES,
+  BASMALA_WIDTH_PX, CALLIGRAPHY_DEFAULT_WIDTH_PX, INNA_LILLAH_FOOTER_SCALE_X, INNA_LILLAH_FOOTER_WIDTH_PX, QURAN_CORNER_WIDTH_PX,
+  QURAN_VERSES,
 } from "@/lib/obituary/defaults"
 import { A4_HEIGHT_PX } from "@/lib/obituary/pageSize"
 import { DEFAULT_PHOTO_CROP, PHOTO_FRAME_HEIGHT_PX, PHOTO_FRAME_WIDTH_PX, photoCropTransform } from "@/lib/obituary/photoCrop"
 import {
-  birthInfoLine, burialLine, closingDua, deceasedNameLine, familiesLine, funeralSentence, funeralSentenceCore,
+  birthInfoLine, burialLine, closingDua, condolenceLines, deceasedNameLine, familiesLine, funeralSentence, funeralSentenceCore,
   identityLine, marhoomWord, mourningLine,
-  prayerLocationLine, printFooterText, processionLine, relativesBlocks,
+  prayerLocationLine, printFooterText, processionLine, relativesBlocks, type RenderedRelativeGroup,
 } from "@/lib/obituary/render"
 import { useEditorStore } from "@/store/editorStore"
 import type { RelativeTextPart } from "@/lib/obituary/grammar"
@@ -21,6 +22,10 @@ import type { TemplateDefinition } from "@/lib/templates/types"
 
 /** هوامش الصفحة تتبع الخط عند التصغير، لكن لا تكبر معه — وإلا ضاعت مساحة التوسيع التلقائي. */
 const PAGE_PADDING = "min(3.5em, 56px)"
+
+const FUNERAL_BOX_BORDER = "#4b5563"
+/** تساوي #FAFAFA على الورق الأبيض، وشفافيتها تُبقيها خفيفة على القوالب العاجية. */
+const FUNERAL_BOX_BACKGROUND = "rgb(0 0 0 / 0.02)"
 
 /** حرف التطويل العربي — يُدرج داخل تسمية الفئة (لا في النص المُخزَّن) لمحاكاة
  * تنضيد الصحف الورقية (طرابلس وشمال لبنان حصراً، عبر relativesLayout). */
@@ -54,8 +59,8 @@ function relativeLabelTargetLen(labels: string[]): number {
  * auto-fit نفسها (useAutoFit.ts)، بطلب صريح: صفحة فارغة (scale=1، بلا أي تصغير)
  * تعرض كل فئة قرابة بسطر مستقل مع فراغ واضح بينها؛ بمجرد أن يبدأ الخط بالتصغير
  * فعلياً (دليل مباشر على أن الصفحة بدأت تمتلئ)، تُدمج الفئات اثنتين اثنتين في كل
- * سطر؛ وعند تصغير أشدّ (الخط بلغ حدّه المفضّل ١٢px تقريباً أو تجاوزه) تتدفّق كل
- * الفئات معاً بلا حدّ (سطر واحد يضمّ أكبر عدد ممكن) — هذا الأخير كان السلوك
+ * سطر؛ وعند تصغير أشدّ (الخط بلغ حدّه المفضّل ١٢px تقريباً أو تجاوزه) يضمّ السطر
+ * أكبر عدد ممكن من الفئات القصيرة (packRelativeRows) — الدمج بلا حدّ كان السلوك
  * الوحيد سابقاً بصرف النظر عن الكثافة الفعلية، فيبدو النص "معجوقاً" على صفحة
  * لم تكن ممتلئة أصلاً.
  * ملاحظة: التدرّج يُشتقّ من scale النهائي بعد استقرار useAutoFit فقط (لا يُعاد
@@ -69,12 +74,33 @@ function relativesDensityMode(scale: number): "stacked" | "paired" | "flowing" {
   return "flowing"
 }
 
-/** يقسّم مصفوفة إلى مجموعات متتالية بحجم size (المجموعة الأخيرة قد تكون أقصر). */
-function chunkPairs<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = []
-  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
-  return chunks
+/** أقصى عدد فئات وحروف في السطر الواحد لكل كثافة — الفئة الأطول من ذلك تأخذ سطرها وحدها. */
+const RELATIVES_ROW_LIMITS = {
+  stacked: { groups: 1, chars: 0 },
+  paired: { groups: 2, chars: 90 },
+  flowing: { groups: Infinity, chars: 120 },
 }
+
+/** يوزّع الفئات على أسطر بترتيبها، فلا تبدأ فئة في منتصف سطر وتكتمل في التالي. */
+function packRelativeRows(groups: RenderedRelativeGroup[], limits: { groups: number; chars: number }): RenderedRelativeGroup[][] {
+  const rows: RenderedRelativeGroup[][] = []
+  let rowChars = 0
+  for (const group of groups) {
+    const chars = group.label.length + group.text.length
+    const row = rows.at(-1)
+    if (row && row.length < limits.groups && rowChars + chars <= limits.chars) {
+      row.push(group)
+      rowChars += chars
+    } else {
+      rows.push([group])
+      rowChars = chars
+    }
+  }
+  return rows
+}
+
+/** Chrome يوقف balance بعد ستة أسطر؛ pretty يمنع الكلمة اليتيمة في القوائم الأطول. */
+const BALANCE_MAX_CHARS = 450
 
 function Divider({ tokens, divider, size = "0.9em" }: { tokens: TemplateDefinition["tokens"]; divider: string; size?: string }) {
   return <div style={{ color: tokens.accent, fontSize: size }}>{divider}</div>
@@ -191,15 +217,17 @@ export function ObituaryContent({
   // تُعرض بخط الصفحة الافتراضي (Cairo) بصرف النظر عن bodyFont المقصود لكل قالب).
   const bodyFontFamily = previewBodyFontFamily || data.bodyFontFamily || tokens.bodyFont
 
-  // التعزية: إمّا مكان مشترك واحد للرجال والنساء، أو قسمان منفصلان كما كان.
-  const hasSeparateCondolences = !funeral.condolencesShared && (funeral.condolencesMen || funeral.condolencesWomen)
-  const hasSharedCondolences = funeral.condolencesShared && (funeral.condolencesMen || funeral.condolencesWomen)
+  const condolences = condolenceLines(data)
+  // الحدّ الرمادي الغامق يختفي على الخلفية السوداء لليلي الفخم، فيأخذ لون النص الثانوي.
+  const funeralBoxBorder = template.calligraphyInvert ? tokens.muted : FUNERAL_BOX_BORDER
 
   return (
     <div
       dir="rtl"
       style={{
         textAlign: "center",
+        // يمنع سقوط كلمة أو كلمتين وحدهما في السطر الأخير من الفقرات المتوسِّطة (خاصية موروثة).
+        textWrap: "balance",
         color: tokens.ink,
         minHeight: A4_HEIGHT_PX,
         fontFamily: bodyFontFamily,
@@ -412,7 +440,7 @@ export function ObituaryContent({
             return relatives.map((g) => (
               <p
                 key={g.id}
-                style={{ margin: 0, textAlign: "justify", textAlignLast: "justify" }}
+                style={{ margin: 0, textAlign: "justify", textAlignLast: "justify", textWrap: "wrap" }}
               >
                 <span style={{ fontWeight: 700 }}>{stretchRelativeLabel(g.label, targetLen)}</span>
                 {": "}
@@ -425,82 +453,33 @@ export function ObituaryContent({
         relatives.length > 0 &&
         (() => {
           const mode = relativesDensityMode(scale)
-
-          // "stacked" — صفحة غير ممتلئة (scale=1، بلا أي تصغير): كل فئة سطر
-          // مستقل بفراغ واضح بينها، بدل تكديسها معاً بلا داعٍ فعلي للتوفير.
-          if (mode === "stacked") {
-            return (
-              <div
-                style={{
-                  fontSize: "1em",
-                  lineHeight: 1.7,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "calc(0.5em * var(--fit-spread, 1))",
-                }}
-              >
-                {relatives.map((g) => (
-                  <p key={g.id} style={{ margin: 0, textAlign: "center" }}>
-                    <span style={{ fontWeight: 700 }}>{g.label}: </span>
-                    <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
-                  </p>
-                ))}
-              </div>
-            )
-          }
-
-          // "paired" — الخط بدأ بالتصغير فعلياً (الصفحة بدأت تمتلئ): فئتان في
-          // كل سطر بدل فئة واحدة، مرحلة وسطى بين التباعد الكامل والتدفّق الحرّ.
-          if (mode === "paired") {
-            return (
-              <div
-                style={{
-                  fontSize: "1em",
-                  lineHeight: "calc(1.7 * var(--fit-tightness, 1))",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "calc(0.3em * var(--fit-tightness, 1))",
-                }}
-              >
-                {chunkPairs(relatives, 2).map((pair, i) => (
-                  <p key={i} style={{ margin: 0, textAlign: "center" }}>
-                    {pair.map((g, j) => (
-                      <span key={g.id}>
-                        <span style={{ fontWeight: 700 }}>{g.label}: </span>
-                        <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
-                        {j < pair.length - 1 ? "، " : ""}
-                      </span>
-                    ))}
-                  </p>
-                ))}
-              </div>
-            )
-          }
-
-          // "flowing" — الصفحة ممتلئة فعلياً (الخط بلغ حدّه المفضّل أو تجاوزه):
-          // كل الفئات تتدفّق معاً داخل صفّ ملتفّ (flex-wrap)، أكبر عدد ممكن في كل
-          // سطر، بدل سطر مستقل إلزامي لكل فئة (هذا كان السلوك الوحيد سابقاً بصرف
-          // النظر عن الكثافة الفعلية — يقلّص عدد الأسطر فيمنح auto-fit مساحة أكبر).
+          const gap = { stacked: "0.5em * var(--fit-spread, 1)", paired: "0.3em * var(--fit-tightness, 1)", flowing: "0.2em * var(--fit-tightness, 1)" }[mode]
           return (
             <div
               style={{
                 fontSize: "1em",
                 lineHeight: "calc(1.7 * var(--fit-tightness, 1))",
                 display: "flex",
-                flexWrap: "wrap",
-                justifyContent: "center",
-                columnGap: "0.6em",
-                rowGap: "calc(0.2em * var(--fit-tightness, 1))",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: `calc(${gap})`,
               }}
             >
-              {relatives.map((g, i) => (
-                <span key={g.id}>
-                  <span style={{ fontWeight: 700 }}>{g.label}: </span>
-                  <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
-                  {i < relatives.length - 1 ? "،" : ""}
-                </span>
+              {packRelativeRows(relatives, RELATIVES_ROW_LIMITS[mode]).map((row) => (
+                <p
+                  key={row[0].id}
+                  style={{ margin: 0, textWrap: row[0].text.length > BALANCE_MAX_CHARS ? "pretty" : "balance" }}
+                >
+                  {row.map((g, i) => (
+                    <Fragment key={g.id}>
+                      {/* فاصل بصري واضح بين الفئات — الفاصلة العادية كانت تختلط بفواصل الأسماء. */}
+                      {i > 0 && <span style={{ fontWeight: 700, marginInline: "0.35em" }}> • </span>}
+                      {/* مسافة غير قابلة للكسر: التسمية لا تبقى وحدها في آخر السطر. */}
+                      <span style={{ fontWeight: 700 }}>{`${g.label}:\u00a0`}</span>
+                      <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
+                    </Fragment>
+                  ))}
+                </p>
               ))}
             </div>
           )
@@ -539,23 +518,16 @@ export function ObituaryContent({
             </div>
 
             {/* ١٠. التعزية */}
-            {(funeral.condolencesGeneral || hasSeparateCondolences || hasSharedCondolences) && (
+            {condolences.length > 0 && (
               <div style={{ fontSize: "0.95em", fontWeight: funeralBoxWeight, color: tokens.muted, lineHeight: "calc(1.7 * var(--fit-tightness, 1))" }}>
-                {funeral.condolencesGeneral && <p>{funeral.condolencesGeneral}</p>}
-                {hasSharedCondolences && <p>للرجال والنساء: {funeral.condolencesMen || funeral.condolencesWomen}</p>}
-                {hasSeparateCondolences && (
-                  <>
-                    {funeral.condolencesMen && <p>للرجال: {funeral.condolencesMen}</p>}
-                    {funeral.condolencesWomen && <p>للنساء: {funeral.condolencesWomen}</p>}
-                  </>
-                )}
+                {condolences.map((line, i) => <p key={i}>{line}</p>)}
               </div>
             )}
           </>
         )
 
         return (funeral.emphasizeFuneralBox ?? true) ? (
-          <div style={{ border: `1px solid ${tokens.ink}`, borderRadius: 0, padding: "0.6em 0.9em", display: "flex", flexDirection: "column", gap: "0.5em" }}>
+          <div style={{ border: `1px solid ${funeralBoxBorder}`, borderRadius: 6, background: FUNERAL_BOX_BACKGROUND, padding: "0.6em 0.9em", display: "flex", flexDirection: "column", gap: "0.5em" }}>
             {funeralAndCondolences}
           </div>
         ) : (
@@ -573,7 +545,7 @@ export function ObituaryContent({
       */}
       <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "calc(0.75em * var(--fit-spread, 1))" }}>
         {funeral.extraDividerLine && (
-          <div style={{ borderTop: `1px solid ${tokens.muted}`, opacity: 0.5, marginBlock: "0.3em" }} />
+          <div style={{ borderTop: `1px solid ${tokens.muted}`, opacity: 0.8, marginBlock: "0.3em" }} />
         )}
 
         {/* ١١. خاتمة الدعاء */}
@@ -592,6 +564,7 @@ export function ObituaryContent({
             fontFamily={tokens.calligraphyFont}
             widthPx={INNA_LILLAH_FOOTER_WIDTH_PX * (deceased.innaLillahScale ?? 1)}
             className="mx-auto"
+            style={{ transform: `scaleX(${INNA_LILLAH_FOOTER_SCALE_X})` }}
             invert={template.calligraphyInvert}
           />
         )}
@@ -600,8 +573,8 @@ export function ObituaryContent({
             حصراً): عائلة الأب وعائلة الأم فقط، لا كل عائلات الأقارب والأصهار. */}
         <p style={{ fontSize: "1.1em", fontWeight: 700, margin: 0 }}>{familiesLine(data, familiesLineScope)}</p>
 
-        {/* ١٤. فوتر المطبعة — قابل للتفعيل والتحرير من المحرر. سطر واحد دائماً يملأ
-            عرض الصفحة: يكبَّر النص القصير ويصغَّر الطويل (FitOneLine). */}
+        {/* ١٤. فوتر المطبعة — قابل للتفعيل والتحرير من المحرر. سطر واحد دائماً بنسبة
+            ٨٠٪ من عرض الصفحة: يكبَّر النص القصير ويصغَّر الطويل (FitOneLine). */}
         {footerText && (
           <div style={{ paddingTop: "0.6em", borderTop: `1px solid ${tokens.ink}`, color: tokens.muted }}>
             <FitOneLine text={footerText} />

@@ -26,7 +26,7 @@ export function Step4Template() {
   return (
     <div className="flex flex-col gap-2.5">
       {current && (
-        <p className="text-xs text-black/55">
+        <p className="text-xs text-black/70">
           القالب الحالي: <span className="font-bold text-black/75">{current.name}</span>
         </p>
       )}
@@ -37,7 +37,7 @@ export function Step4Template() {
             type="button"
             onClick={() => setTemplate(t.id)}
             title={t.description}
-            className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-black/10 bg-white p-1.5 text-center transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-black/20 bg-white p-1.5 text-center transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <TemplatePreviewCard templateId={t.id} data={realData} />
             <span className="text-[11px] font-bold leading-tight">{t.name}</span>

@@ -5,9 +5,12 @@
 // مثبَّتة في المشروع) — نفس أسلوب TextSettingsPanel.tsx (إغلاق بالنقر خارجاً + Esc) لكن
 // بتصميم بوتوم-شيت كامل الشاشة بدل بوب-أوفر صغير، ومع حركة انزلاق دخول/خروج بسيطة.
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronRight, X } from "lucide-react"
 import { cn } from "@/lib/utils/cn"
+
+/** يبقى جزء من الخلفية ظاهراً فوق اللوحة حين تملأ المنطقة المرئية. */
+const SHEET_TOP_GAP_PX = 8
 
 export function BottomSheet({
   open,
@@ -59,41 +62,65 @@ export function BottomSheet({
     return () => clearTimeout(timeout)
   }, [open])
 
-  // ارتفاع الكيبورد الظاهر حالياً (px) — يُستعمل لرفع اللوحة فوقه تماماً. مقصور
-  // على هذا المكوّن وحده عمداً (لا حلّ عام على مستوى الصفحة عبر meta
-  // interactiveWidget): جُرِّب ذاك أولاً فعلاً وتسبّب بتعليق حقيقي على الجهاز —
-  // إجبار Chrome على إعادة تخطيط layout viewport للصفحة *كاملة* (بما فيها معاينة
-  // الكانفاس الحيّة الثقيلة أسفل الصفحة) عند كل حرف يُكتَب فتح/أغلق تلميحات لوحة
-  // المفاتيح. الحل هنا يقرأ VisualViewport API (يُبلَّغ فيها المتصفح فعلياً بارتفاع
-  // الكيبورد بلا أي تغيير في layout viewport العام) ويُحرّك عنصر اللوحة نفسه فقط
-  // عبر transform — صفر أثر على بقية شجرة الصفحة.
-  const [keyboardInset, setKeyboardInset] = useState(0)
+  // المنطقة المرئية فوق الكيبورد، وundefined حين لا كيبورد. مقصور على هذا المكوّن
+  // عمداً (لا حلّ عام عبر meta interactiveWidget): جُرِّب ذاك وتسبّب بتعليق حقيقي على
+  // الجهاز، لأن Chrome يعيد تخطيط الصفحة كاملة (بما فيها معاينة الكانفاس الثقيلة).
+  //
+  // اللوحة تُحصر بالكامل داخل هذه المنطقة: كانت تُرفع فوق الكيبورد مع بقاء ارتفاعها
+  // 86vh، فيخرج أعلاها من الشاشة ومعه الحقل الذي يُكتب فيه عند كثرة الأسماء.
+  //
+  // offsetTop (زحلقة المتصفح للمنطقة المرئية) آمن هنا بسبب هذا الحصر تحديداً: موضع
+  // الحقل داخل المنطقة المرئية لا يتغيّر بالزحلقة، فلا يحتاج المتصفح لزحلقة ثانية.
+  // استعماله بلا حصر الارتفاع كان يفتح حلقة لا نهائية بين اللوحة والمتصفح.
+  const [visibleArea, setVisibleArea] = useState<{ top: number; height: number; keyboard: number }>()
 
   useEffect(() => {
     if (!open) return
     const vv = window.visualViewport
     if (!vv) return
-    const updateInset = () => {
-      // ارتفاع الكيبورد = ارتفاع نافذة التخطيط − ارتفاع المنطقة المرئية. **بلا
-      // vv.offsetTop عمداً**: إدخاله هنا يفتح حلقة تغذية راجعة حقيقية مع المتصفح —
-      // Chrome على أندرويد يُزحلق المنطقة المرئية بنفسه ليُظهر الحقل المركَّز
-      // (offsetTop يكبر) فيصغر المقدار المحسوب فتهبط اللوحة فيُحجب الحقل مجدداً
-      // فيُزحلق Chrome ثانيةً… بلا نهاية. الفرق بين الارتفاعين وحده هو ارتفاع
-      // الكيبورد فعلياً، وهو ثابت بصرف النظر عن أي تزحلق. Math.max يمنع قيمة
-      // سالبة عند التكبير بالقرص (pinch-zoom) بلا كيبورد مفتوح أصلاً.
-      setKeyboardInset(Math.max(0, Math.round(window.innerHeight - vv.height)))
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const keyboard = Math.round(window.innerHeight - vv.height)
+      // التكبير بالقرص يصغّر المنطقة المرئية أيضاً بلا كيبورد.
+      if (keyboard <= 0 || vv.scale > 1.01) {
+        setVisibleArea(undefined)
+        return
+      }
+      const next = { top: Math.round(vv.offsetTop), height: Math.round(vv.height), keyboard }
+      setVisibleArea((prev) => (prev && prev.top === next.top && prev.height === next.height ? prev : next))
     }
-    updateInset()
-    // "resize" وحده — **بلا مستمع "scroll"**: القيمة أعلاه لم تعد تعتمد على تزحلق
-    // المنطقة المرئية إطلاقاً، وأحداث scroll تنهمر بكثافة أثناء تحريك المتصفح
-    // للحقل المركَّز، فمستمعها صار عبئاً بلا أي فائدة (وكان نصف الحلقة المذكورة أعلاه).
-    // تغيّر ارتفاع الكيبورد نفسه يصل عبر "resize" دائماً.
-    vv.addEventListener("resize", updateInset)
+    // أحداث scroll تنهمر أثناء الزحلقة، فتُجمع في إطار واحد.
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    vv.addEventListener("resize", schedule)
+    vv.addEventListener("scroll", schedule)
     return () => {
-      vv.removeEventListener("resize", updateInset)
-      setKeyboardInset(0)
+      cancelAnimationFrame(raf)
+      vv.removeEventListener("resize", schedule)
+      vv.removeEventListener("scroll", schedule)
+      setVisibleArea(undefined)
     }
   }, [open])
+
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const visibleHeight = visibleArea?.height
+
+  /** يضع الحقل المركَّز وسط منطقة التمرير داخل اللوحة. */
+  const centerFocusedField = () => {
+    const body = bodyRef.current
+    const field = document.activeElement
+    if (!body || !field || !body.contains(field) || !field.matches("input, textarea, select")) return
+    const bodyRect = body.getBoundingClientRect()
+    const fieldRect = field.getBoundingClientRect()
+    body.scrollTop += fieldRect.top + fieldRect.height / 2 - (bodyRect.top + bodyRect.height / 2)
+  }
+
+  useLayoutEffect(() => {
+    if (visibleHeight !== undefined) centerFocusedField()
+  }, [visibleHeight])
 
   // onClose يصل كدالة سهمية جديدة في كل تصيير للأب (MobileEditorView.tsx يعرّف
   // closeSheet داخل جسم المكوّن) — فلو بقي ضمن deps الـeffect أدناه، لأُعيد تشغيل
@@ -152,13 +179,13 @@ export function BottomSheet({
       <div
         className="absolute inset-x-0 bottom-0 flex max-h-[86vh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out"
         style={{
-          paddingBottom: keyboardInset > 0 ? 0 : "env(safe-area-inset-bottom)",
-          // إغلاق/فتح اللوحة (انزلاق كامل الطول) ورفعها فوق الكيبورد (keyboardInset)
-          // كلاهما بترجمة (translate) واحدة مدمجة هنا — لا صنف Tailwind منفصل
-          // (translate-y-0/translate-y-full) لتفادي تعارض تحريكَين مستقلَّين على نفس
-          // transform. راجع تعليق keyboardInset أعلى لسبب اعتماد VisualViewport API
-          // هنا حصراً بدل حل عام على مستوى الصفحة.
-          transform: entered ? `translateY(-${keyboardInset}px)` : "translateY(100%)",
+          paddingBottom: visibleArea ? 0 : "env(safe-area-inset-bottom)",
+          maxHeight: visibleArea ? visibleArea.height - SHEET_TOP_GAP_PX : undefined,
+          // فتح/إغلاق اللوحة ورفعها فوق الكيبورد بترجمة واحدة، كي لا يتعارض تحريكان
+          // مستقلان على transform نفسها.
+          transform: entered ? `translateY(${visibleArea ? visibleArea.top - visibleArea.keyboard : 0}px)` : "translateY(100%)",
+          // تتبّع الكيبورد فوري؛ الحركة للفتح والإغلاق فقط.
+          transitionDuration: entered && visibleArea ? "0ms" : undefined,
         }}
         onTransitionEnd={(e) => {
           // نزيل اللوحة من الـDOM فقط بعد اكتمال حركة الانزلاق للخارج فعلياً
@@ -169,21 +196,29 @@ export function BottomSheet({
         <div className="flex shrink-0 items-center justify-center pt-2.5">
           <div className="h-1.5 w-10 rounded-full bg-black/15" />
         </div>
-        <div className="flex shrink-0 items-center justify-between border-b border-black/10 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/20 px-4 py-3">
           {onBack ? (
-            <button type="button" onClick={onBack} aria-label="رجوع" className="text-black/50 hover:text-black/80">
+            <button type="button" onClick={onBack} aria-label="رجوع" className="text-black/70 hover:text-black/80">
               <ChevronRight size={20} />
             </button>
           ) : (
             <span className="w-5" />
           )}
           <p className="text-sm font-bold text-foreground">{title}</p>
-          <button type="button" onClick={onClose} aria-label="إغلاق" className="text-black/50 hover:text-black/80">
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="text-black/70 hover:text-black/80">
             <X size={20} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4">{children}</div>
-        {footer && <div className="shrink-0 border-t border-black/10 px-4 py-3">{footer}</div>}
+        <div
+          ref={bodyRef}
+          onFocus={() => {
+            if (visibleArea) requestAnimationFrame(centerFocusedField)
+          }}
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4"
+        >
+          {children}
+        </div>
+        {footer && <div className="shrink-0 border-t border-black/20 px-4 py-3">{footer}</div>}
       </div>
     </div>
   )

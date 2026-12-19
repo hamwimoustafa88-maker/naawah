@@ -122,7 +122,7 @@ test("قسم القالب يعرض بقية القوالب بنعوة المست
   for (let i = 0; i < 6; i++) await expect(previews.nth(i)).toContainText("اسم حقيقي للمعاينة")
 })
 
-test("فوتر المطبعة سطر واحد يملأ العرض، قصيراً كان نصه أو طويلاً", async ({ page }) => {
+test("فوتر المطبعة سطر واحد بنحو ٨٠٪ من العرض، قصيراً كان نصه أو طويلاً", async ({ page }) => {
   const line = canvas(page).locator("[data-fit-line]")
   const fill = async () =>
     line.evaluate((node) => {
@@ -131,8 +131,8 @@ test("فوتر المطبعة سطر واحد يملأ العرض، قصيراً
       return { ratio: el.offsetWidth / box.clientWidth, oneLine: el.offsetHeight < parseFloat(getComputedStyle(el).fontSize) * 2.5 }
     })
 
-  await expect.poll(async () => (await fill()).ratio, { timeout: 10_000 }).toBeGreaterThan(0.9)
-  expect((await fill()).ratio).toBeLessThanOrEqual(1)
+  await expect.poll(async () => (await fill()).ratio, { timeout: 10_000 }).toBeGreaterThan(0.72)
+  expect((await fill()).ratio).toBeLessThanOrEqual(0.82)
   expect((await fill()).oneLine).toBe(true)
 
   const footerSettings = page.locator("div.mt-3:visible", { hasText: "نص فوتر المطبعة" })
@@ -159,4 +159,36 @@ test("المعاينة تعرض الصفحة كاملة بلا تمرير داخ
   const box = await canvas(page).boundingBox()
   expect(box).not.toBeNull()
   expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+})
+
+test("نعوة جديدة: تواريخ اليوم والتفاصيل الإضافية مفعّلة", async ({ page }) => {
+  const today = await page.evaluate(() => new Date().toLocaleDateString("en-CA"))
+  const plusDays = (days: number) => new Date(Date.parse(today) + days * 86_400_000).toISOString().slice(0, 10)
+
+  await expect(fieldAfterLabel(page, "تاريخ الصلاة والدفن")).toHaveValue(today)
+  await expect(fieldAfterLabel(page, "اليوم الأول")).toHaveValue(plusDays(1))
+  await expect(fieldAfterLabel(page, "اليوم الثاني")).toHaveValue(plusDays(2))
+  await expect(page.getByLabel("نفس المكان للرجال والنساء").locator("visible=true")).toBeChecked()
+  // التواريخ الافتراضية وحدها لا تجعل النعوة "غير فارغة".
+  await expect(page.getByRole("button", { name: "العودة إلى الوضع الافتراضي" })).toHaveCount(0)
+
+  await page.getByText("إظهار تاريخ ومكان الوفاة في النعوة").click()
+  await expect(fieldAfterLabel(page, "تاريخ الوفاة")).toHaveValue(today)
+})
+
+test("التعزية: القاعة والمكان والوقت تُطبع مع أيامها", async ({ page }) => {
+  await fieldAfterLabel(page, "اسم القاعة (اختياري)").fill("قاعة الاختبار")
+  await fieldAfterLabel(page, "مكان التعزية").fill("مسجد الاختبار")
+  await page.getByLabel("وقت التعزية للرجال والنساء").locator("visible=true").selectOption("بعد صلاة العصر")
+  await expect(canvas(page)).toContainText(/للرجال والنساء: يومي .+ بعد صلاة العصر في قاعة الاختبار، مسجد الاختبار/)
+})
+
+test("الفئة المضافة تأخذ موضعها الأساسي لا آخر القائمة", async ({ page }) => {
+  const add = page.locator("select:visible").filter({ hasText: "إضافة فئة قرابة" })
+  await expect(add).not.toContainText("أزواج شقيقاته")
+  for (const label of ["فئة مخصّصة", "أحفاده", "أخواله"]) await add.selectOption({ label })
+
+  await expect(page.locator('button[aria-label="ترتيب فئة القرابة"]:visible + span')).toHaveText([
+    "الوالدين", "أرملته", "ولده", "ابنته", "شقيقه", "شقيقته", "خاله", "حفيده", "أقارب",
+  ])
 })

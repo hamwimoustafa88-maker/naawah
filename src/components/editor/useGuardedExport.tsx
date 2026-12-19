@@ -71,7 +71,7 @@ export function useGuardedExport() {
               {pending.issues.map((issue) => <li key={issue}>{issue}</li>)}
             </ul>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => void perform(pending.kind)} className="rounded-lg border border-black/15 px-3 py-2 text-sm font-medium">
+              <button type="button" onClick={() => void perform(pending.kind)} className="rounded-lg border border-black/25 px-3 py-2 text-sm font-medium">
                 المتابعة رغم ذلك
               </button>
               <button type="button" onClick={() => setPending(null)} className="rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white">

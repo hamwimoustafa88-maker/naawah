@@ -8,15 +8,15 @@ import { useState } from "react"
 import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
 import { todayISO } from "@/lib/obituary/defaults"
 import { DECEASED_WORDS } from "@/lib/obituary/grammar"
-import { formatDualDate } from "@/lib/obituary/hijri"
+import { formatDays, formatDualDate } from "@/lib/obituary/hijri"
 import {
-  defaultClosingDua, defaultMourningLine, defaultPrintFooterText,
+  condolenceDates, defaultClosingDua, defaultMourningLine, defaultPrintFooterText,
 } from "@/lib/obituary/render"
 import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
 import { Checkbox, FieldGroup, Input, Select, Textarea } from "@/components/ui/Field"
 import { Card, CardTitle } from "@/components/ui/Card"
-import type { Gender } from "@/lib/obituary/types"
+import type { CondolenceDetails, Gender } from "@/lib/obituary/types"
 
 /** نص افتراضي جاهز للتعديل — يُملأ فعلياً (لا مجرد placeholder رمادي) عند أول
  * تركيز على حقل "التعزية العامة" إن كان فارغاً، فيتمكّن المستخدم من تعديله مباشرة.
@@ -91,14 +91,8 @@ export function PrayerBurialFields() {
     }).split("، الموافق")[0] // السطر الهجري فقط، بلا الميلادي المكرَّر هنا
     : null
 
-  // القسم مطويّ افتراضياً — تخفيفاً لطول الشاشة على الجوال تحديداً (كانت هذه
-  // الحقول تُطيل القسم كثيراً، خصوصاً مع فتح لوحة المفاتيح فوقه). "تاريخ الصلاة
-  // والدفن" نفسه داخل هذا الطيّ أيضاً (لا خارجه) — بطلب صريح. يبدأ القسم مفتوحاً
-  // فقط إن كانت إحدى قيمه محفوظة سلفاً — إلغاء التفعيل يطوي العرض فقط ولا يمسح
-  // أي قيمة مُدخَلة.
-  const [showMore, setShowMore] = useState(
-    Boolean(funeral.burialDateISO || funeral.prayerTimeNote || funeral.burialLocation)
-  )
+  // مفتوح افتراضياً بطلب صريح — إلغاء التفعيل يطوي العرض فقط ولا يمسح أي قيمة مُدخَلة.
+  const [showMore, setShowMore] = useState(true)
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +109,7 @@ export function PrayerBurialFields() {
       {showMore && (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <FieldGroup label="تاريخ الصلاة والدفن" hint="فارغ افتراضياً (يُعتمد تاريخ الوفاة) — انقر على الحقل ليُملأ بتاريخ اليوم مباشرة">
+            <FieldGroup label="تاريخ الصلاة والدفن" hint="تاريخ اليوم افتراضياً، ويمكن تغييره">
               <Input
                 type="date"
                 value={funeral.burialDateISO ?? ""}
@@ -144,25 +138,25 @@ export function PrayerBurialFields() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="h-9 w-9 shrink-0 rounded-md border border-black/15 hover:bg-black/5"
+                  className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
                   onClick={() => updateDeceased({ hijriOffsetDays: deceased.hijriOffsetDays - 1 })}
                   aria-label="تأخير يوم"
                 >
                   −
                 </button>
-                <div className="flex-1 rounded-lg border border-black/15 bg-white px-3 py-2 text-center text-sm">
+                <div className="flex-1 rounded-lg border border-black/25 bg-white px-3 py-2 text-center text-sm">
                   {hijriDisplay ?? "—"}
                 </div>
                 <button
                   type="button"
-                  className="h-9 w-9 shrink-0 rounded-md border border-black/15 hover:bg-black/5"
+                  className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
                   onClick={() => updateDeceased({ hijriOffsetDays: deceased.hijriOffsetDays + 1 })}
                   aria-label="تقديم يوم"
                 >
                   +
                 </button>
               </div>
-              <p className="mt-1 text-xs text-black/45">لضبط اختلاف الرؤية ±يوم — نفس الضبط في (إظهار تاريخ ومكان الوفاة)</p>
+              <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم — نفس الضبط في (إظهار تاريخ ومكان الوفاة)</p>
             </FieldGroup>
 
             <FieldGroup label="مكان الدفن (اختياري)">
@@ -175,16 +169,92 @@ export function PrayerBurialFields() {
   )
 }
 
+const CONDOLENCE_TIME_OPTIONS = [
+  "بعد صلاة الظهر", "بعد صلاة العصر", "بعد صلاة المغرب", "بعد صلاة العشاء",
+  "بين صلاتي العصر والمغرب", "بين صلاتي المغرب والعشاء",
+]
+const BY_HOURS = "by-hours"
+
+/** موعد ومكان التعزية لجمهور واحد — المكان المشترك للرجال والنساء يُحفظ في حقول الرجال. */
+function CondolenceDetailsFields({ title, audience }: { title: string; audience: "Men" | "Women" }) {
+  const data = useEditorStore((s) => s.data)
+  const updateFuneral = useEditorStore((s) => s.updateFuneral)
+  const noteKey = `condolences${audience}` as const
+  const detailsKey = `condolences${audience}Details` as const
+  const details = data.funeral[detailsKey]
+
+  const patch = (p: Partial<CondolenceDetails>) => updateFuneral({ [detailsKey]: { ...details, ...p } })
+  // نعوة محفوظة قبل هذه الحقول: لا تُعرض أيام مقترحة لأنها لا تُطبع فيها (راجع condolenceLines).
+  const dates = details ? condolenceDates(data, details) : { first: "", second: "" }
+  const weekday = (iso: string) => formatDays([iso], data.format) || undefined
+
+  return (
+    <fieldset className="flex flex-col gap-4 rounded-lg border border-black/20 p-3">
+      <legend className="px-1 text-sm font-bold text-foreground">{title}</legend>
+      <div className="grid grid-cols-2 gap-4">
+        <FieldGroup label="اليوم الأول" hint={weekday(dates.first)}>
+          <Input type="date" value={dates.first} onChange={(e) => patch({ firstDateISO: e.target.value })} />
+        </FieldGroup>
+        <FieldGroup label="اليوم الثاني" hint={weekday(dates.second)}>
+          <Input type="date" value={dates.second} onChange={(e) => patch({ secondDateISO: e.target.value })} />
+        </FieldGroup>
+      </div>
+      <p className="-mt-2 text-xs text-black/65">اليومان التاليان للوفاة تلقائياً. لتعزية يوم واحد امسح اليوم الثاني.</p>
+
+      <div className="grid grid-cols-2 gap-4">
+        <FieldGroup label="اسم القاعة (اختياري)">
+          <Input value={details?.hallName ?? ""} onChange={(e) => patch({ hallName: e.target.value })} placeholder="قاعة عمر بن الخطاب" />
+        </FieldGroup>
+        <FieldGroup label="مكان التعزية">
+          <Input value={details?.venue ?? ""} onChange={(e) => patch({ venue: e.target.value })} placeholder="مسجد الإمام علي" />
+        </FieldGroup>
+      </div>
+
+      <FieldGroup label="وقت التعزية">
+        <Select
+          aria-label={`وقت ${title}`}
+          value={details?.byHours ? BY_HOURS : details?.timeNote ?? ""}
+          onChange={(e) =>
+            patch(e.target.value === BY_HOURS ? { byHours: true, timeNote: undefined } : { byHours: false, timeNote: e.target.value || undefined })
+          }
+        >
+          <option value="">بلا</option>
+          {CONDOLENCE_TIME_OPTIONS.map((label) => (
+            <option key={label} value={label}>{label}</option>
+          ))}
+          <option value={BY_HOURS}>من ساعة إلى ساعة…</option>
+        </Select>
+      </FieldGroup>
+      {details?.byHours && (
+        <div className="grid grid-cols-2 gap-4">
+          <FieldGroup label="من الساعة">
+            <Input aria-label="من الساعة" type="time" value={details.timeFrom ?? ""} onChange={(e) => patch({ timeFrom: e.target.value })} />
+          </FieldGroup>
+          <FieldGroup label="حتى الساعة">
+            <Input aria-label="حتى الساعة" type="time" value={details.timeTo ?? ""} onChange={(e) => patch({ timeTo: e.target.value })} />
+          </FieldGroup>
+        </div>
+      )}
+
+      <FieldGroup label="تفاصيل أخرى (اختياري)">
+        <Textarea
+          aria-label={`تفاصيل أخرى — ${title}`}
+          value={data.funeral[noteKey] ?? ""}
+          onChange={(e) => updateFuneral({ [noteKey]: e.target.value })}
+        />
+      </FieldGroup>
+    </fieldset>
+  )
+}
+
 export function CondolencesFields() {
   const deceased = useEditorStore((s) => s.data.deceased)
   const funeral = useEditorStore((s) => s.data.funeral)
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
   const defaultCondolences = defaultCondolencesGeneral(deceased.gender)
 
-  // نفس فكرة showMore في PrayerBurialFields — القسم كان طويلاً جداً على الجوال
-  // (أربعة حقول/خانات إضافية بعد "التعزية العامة")، خصوصاً مع فتح لوحة المفاتيح.
-  // مطويّ افتراضياً، ويبدأ مفتوحاً فقط إن كانت إحدى قيمه المُقسَّمة محفوظة سلفاً.
-  const [showMore, setShowMore] = useState(Boolean(funeral.condolencesMen || funeral.condolencesWomen || funeral.extraNotes))
+  // مفتوح افتراضياً بطلب صريح، مثل showMore في PrayerBurialFields.
+  const [showMore, setShowMore] = useState(true)
 
   return (
     <div className="flex flex-col gap-4">
@@ -216,18 +286,12 @@ export function CondolencesFields() {
           />
 
           {funeral.condolencesShared ? (
-            <FieldGroup label="التعزية للرجال والنساء (اختياري)">
-              <Textarea value={funeral.condolencesMen ?? ""} onChange={(e) => updateFuneral({ condolencesMen: e.target.value })} />
-            </FieldGroup>
+            <CondolenceDetailsFields title="التعزية للرجال والنساء" audience="Men" />
           ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <FieldGroup label="تعزية الرجال (اختياري)">
-                <Textarea value={funeral.condolencesMen ?? ""} onChange={(e) => updateFuneral({ condolencesMen: e.target.value })} />
-              </FieldGroup>
-              <FieldGroup label="تعزية النساء (اختياري)">
-                <Textarea value={funeral.condolencesWomen ?? ""} onChange={(e) => updateFuneral({ condolencesWomen: e.target.value })} />
-              </FieldGroup>
-            </div>
+            <>
+              <CondolenceDetailsFields title="تعزية الرجال" audience="Men" />
+              <CondolenceDetailsFields title="تعزية النساء" audience="Women" />
+            </>
           )}
 
           <div>
@@ -236,7 +300,7 @@ export function CondolencesFields() {
               checked={funeral.emphasizeFuneralBox ?? true}
               onChange={(e) => updateFuneral({ emphasizeFuneralBox: e.target.checked })}
             />
-            <p className="mt-1 text-xs text-black/45">للتركيز على المعلومات المهمة بداخله</p>
+            <p className="mt-1 text-xs text-black/65">للتركيز على المعلومات المهمة بداخله</p>
           </div>
 
           <FieldGroup label="ملاحظات إضافية (اختياري)">
@@ -282,7 +346,7 @@ export function CustomTextsFields() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="-mt-1 text-xs text-black/45">
+      <p className="-mt-1 text-xs text-black/65">
         كل جملة ثابتة في النعوة قابلة للتحكم — فعّل &quot;تخصيص&quot; لتغيير أي منها بنصّك الخاص.
       </p>
       <div>
@@ -292,7 +356,7 @@ export function CustomTextsFields() {
           value={customTexts?.mourningLine}
           onChange={(v) => updateCustomText("mourningLine", v)}
         />
-        <p className="mt-1 text-xs text-black/45">
+        <p className="mt-1 text-xs text-black/65">
           مدمجة الآن مع سطر الترحّم في سطر واحد — عبارة الترحّم (المرحوم/الشهيد) في (١. بيانات الفقيد) منفصلة تماماً عن هذا السطر.
         </p>
       </div>
@@ -303,7 +367,7 @@ export function CustomTextsFields() {
         onChange={(v) => updateCustomText("closingDua", v)}
       />
 
-      <div className="border-t border-black/10 pt-4">
+      <div className="border-t border-black/20 pt-4">
         <Checkbox
           label="إظهار فوتر سطر أسفل النعوة"
           checked={printFooterChecked}

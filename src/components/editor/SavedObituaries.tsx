@@ -91,7 +91,7 @@ export function SavedObituaries() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold">نعواتي</h2>
-              <button type="button" onClick={close} aria-label="إغلاق" className="text-black/40 hover:text-black/70">
+              <button type="button" onClick={close} aria-label="إغلاق" className="text-black/60 hover:text-black/80">
                 <X size={18} />
               </button>
             </div>
@@ -109,15 +109,15 @@ export function SavedObituaries() {
 
             <div className="flex min-h-0 flex-col gap-1.5 overflow-x-hidden overflow-y-auto">
               {items.length === 0 && !error && (
-                <p className="py-6 text-center text-sm text-black/45">لا توجد نعوات محفوظة بعد.</p>
+                <p className="py-6 text-center text-sm text-black/65">لا توجد نعوات محفوظة بعد.</p>
               )}
               {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-2 rounded-lg border border-black/10 p-2">
+                <div key={item.id} className="flex items-center gap-2 rounded-lg border border-black/20 p-2">
                   <button type="button" onClick={() => handleOpen(item)} className="min-w-0 flex-1 text-right hover:text-accent">
                     <span className="block truncate text-sm font-medium">
                       {deceasedNameLine(item.data.deceased) || "نعوة بدون اسم"}
                     </span>
-                    <span className="block text-xs text-black/45">
+                    <span className="block text-xs text-black/65">
                       {item.id === archiveKey
                         ? "مفتوحة الآن"
                         : new Date(item.lastUsedAt).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" })}
@@ -131,7 +131,7 @@ export function SavedObituaries() {
                     className={
                       confirmDeleteId === item.id
                         ? "flex shrink-0 items-center gap-1 rounded-md bg-red-600 px-2 py-1 text-xs font-medium text-white"
-                        : "shrink-0 p-1 text-black/30 hover:text-red-600"
+                        : "shrink-0 p-1 text-black/50 hover:text-red-600"
                     }
                   >
                     {confirmDeleteId === item.id ? (
@@ -147,7 +147,7 @@ export function SavedObituaries() {
               ))}
             </div>
 
-            <p className="text-xs leading-relaxed text-black/45">
+            <p className="text-xs leading-relaxed text-black/65">
               تُحفظ مسوّداتك تلقائياً في هذا المتصفح، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
             </p>
           </div>

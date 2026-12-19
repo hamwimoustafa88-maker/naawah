@@ -32,11 +32,21 @@ async function getCanvasNode(): Promise<HTMLElement> {
   return node
 }
 
+/**
+ * html-to-image تُنقص كل font-size إلى ‎floor(px) − 0.1‎ عند الاستنساخ (cloneCSSStyle)، وأحجام
+ * auto-fit كسرية دائماً (15.73px → 14.9px)، فيلتفّ النص في الملف بأسطر أقل من المعاينة ويبقى
+ * ارتفاع الفقرة القديم فراغاً. الشرط في المكتبة يطابق الاسم بأحرف صغيرة فقط، بينما أسماء
+ * خصائص CSS لا تفرّق بين الحالتين، فتمرير الاسم بأحرف كبيرة ينسخ الحجم كما هو.
+ */
+function styleProperties(): string[] {
+  return Array.from(getComputedStyle(document.documentElement), (name) => (name === "font-size" ? "FONT-SIZE" : name))
+}
+
 /** PNG بلا فقدان — للتحميل المباشر وللمشاركة. */
 async function capturePngBlob(): Promise<Blob> {
   const node = await getCanvasNode()
   const { toBlob } = await import("html-to-image")
-  const blob = await toBlob(node, { pixelRatio: 3, cacheBust: true })
+  const blob = await toBlob(node, { pixelRatio: 3, cacheBust: true, includeStyleProperties: styleProperties() })
   if (!blob) throw new Error("فشل تحويل الكانفاس إلى صورة")
   return blob
 }
@@ -53,7 +63,7 @@ async function captureJpeg(templateId: string, pixelRatio = 3): Promise<string> 
   const node = await getCanvasNode()
   const backgroundColor = getTemplate(templateId).tokens.bg
   const { toJpeg } = await import("html-to-image")
-  return toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor })
+  return toJpeg(node, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor, includeStyleProperties: styleProperties() })
 }
 
 /**

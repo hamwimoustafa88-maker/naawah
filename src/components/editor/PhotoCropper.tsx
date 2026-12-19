@@ -71,7 +71,7 @@ export function PhotoCropper({
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
         onPointerCancel={endDrag}
-        className="mx-auto overflow-hidden rounded-md border border-black/15 bg-black/5"
+        className="mx-auto overflow-hidden rounded-md border border-black/25 bg-black/5"
         style={{
           width: PHOTO_FRAME_WIDTH_PX,
           height: PHOTO_FRAME_HEIGHT_PX,
@@ -98,7 +98,7 @@ export function PhotoCropper({
         />
       </div>
 
-      <p className="text-center text-xs text-black/45">اسحب الصورة داخل الإطار لتحريكها لأفضل وضعية</p>
+      <p className="text-center text-xs text-black/65">اسحب الصورة داخل الإطار لتحريكها لأفضل وضعية</p>
 
       <div className="flex items-center gap-2 rounded-lg bg-black/5 px-3 py-2">
         <input
@@ -116,7 +116,7 @@ export function PhotoCropper({
           onClick={() => onChange(DEFAULT_PHOTO_CROP)}
           aria-label="إعادة ضبط التكبير والموضع"
           title="إعادة ضبط التكبير والموضع"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/15 bg-white hover:bg-black/5"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/25 bg-white hover:bg-black/5"
         >
           <RotateCcw size={14} />
         </button>
