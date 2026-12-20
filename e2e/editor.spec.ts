@@ -93,29 +93,28 @@ test("الحفظ التلقائي يستعيد النعوة، ونعوة جدي�
   await page.waitForLoadState("networkidle")
   await expect(nameInput(page)).toHaveValue("اختبار الاستعادة")
 
-  await page.getByRole("button", { name: "نعواتي المحفوظة" }).click()
   await page.getByRole("button", { name: "نعوة جديدة" }).click()
   await expect(nameInput(page)).toHaveValue("")
   await expect(page.getByRole("button", { name: "تراجع" })).toBeDisabled()
 })
 
-test("زر الوضع الافتراضي يفرّغ النعوة ويبقى المسح بعد إعادة الفتح", async ({ page }) => {
-  const clear = page.getByRole("button", { name: "العودة إلى الوضع الافتراضي" })
-  await expect(clear).toHaveCount(0)
+test("زر نعوة جديدة يفرّغ النعوة ويبقى المسح بعد إعادة الفتح", async ({ page }) => {
+  const clear = page.getByRole("button", { name: "نعوة جديدة" })
+  await expect(clear).toBeDisabled()
 
   await nameInput(page).fill("نعوة سابقة")
   await page.waitForTimeout(500)
   await clear.click()
   await expect(nameInput(page)).toHaveValue("")
-  await expect(clear).toHaveCount(0)
+  await expect(clear).toBeDisabled()
 
   await page.reload()
   await page.waitForLoadState("networkidle")
   await page.waitForTimeout(400)
   await expect(nameInput(page)).toHaveValue("")
 
-  await page.getByRole("button", { name: "نعواتي المحفوظة" }).click()
-  await expect(page.getByRole("dialog", { name: "نعواتي المحفوظة" })).toContainText("نعوة سابقة")
+  await page.getByRole("button", { name: "النعوات السابقة" }).click()
+  await expect(page.getByRole("dialog", { name: "النعوات السابقة" })).toContainText("نعوة سابقة")
 })
 
 test("قسم القالب يعرض بقية القوالب بنعوة المستخدم ويخفي القالب الحالي", async ({ page }) => {
@@ -173,7 +172,7 @@ test("نعوة جديدة: تواريخ اليوم والتفاصيل الإضا
   await expect(fieldAfterLabel(page, "اليوم الثاني")).toHaveValue(plusDays(2))
   await expect(page.getByLabel("نفس المكان للرجال والنساء").locator("visible=true")).toBeChecked()
   // التواريخ الافتراضية وحدها لا تجعل النعوة "غير فارغة".
-  await expect(page.getByRole("button", { name: "العودة إلى الوضع الافتراضي" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "نعوة جديدة" })).toBeDisabled()
 
   await page.getByText("إظهار تاريخ ومكان الوفاة في النعوة").click()
   await expect(fieldAfterLabel(page, "تاريخ الوفاة")).toHaveValue(today)

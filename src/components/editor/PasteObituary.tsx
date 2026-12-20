@@ -92,10 +92,12 @@ export function PasteObituaryFields({ onApplied }: { onApplied?: () => void }) {
 
 /** رسالة النجاح بعد التعبئة، مشتركة بين الجوال وسطح المكتب. */
 export function PasteAppliedNotice() {
+  // لصق نعوة شخص آخر فوق نعوة محفوظة يفصلهما، فلا تراجع بينهما (راجع useObituaryAutosave).
+  const splitFromPrevious = useEditorStore((s) => s.keptPrevious !== null)
   return (
     <p role="status" className="flex items-start gap-2 rounded-lg bg-green-50 px-3 py-2.5 text-sm text-green-900">
       <CircleCheck size={17} className="mt-0.5 shrink-0" />
-      عُبّئت الحقول. راجعها، ويمكنك إلغاء التعبئة بزر التراجع أعلى الصفحة.
+      {splitFromPrevious ? "عُبّئت الحقول في نعوة جديدة. راجعها." : "عُبّئت الحقول. راجعها، ويمكنك إلغاء التعبئة بزر التراجع أعلى الصفحة."}
     </p>
   )
 }

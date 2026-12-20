@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test("لا تمرير أفقي وأزرار الترويسة كلها ظاهرة", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
-  for (const name of ["تراجع", "إعادة", "نعواتي المحفوظة"]) {
+  for (const name of ["تراجع", "إعادة", "النعوات السابقة", "نعوة جديدة"]) {
     await expect(page.getByRole("button", { name }).first()).toBeInViewport()
   }
 })
@@ -224,4 +224,104 @@ test("ملء الصفحة يكبّر خط نعوة كثيفة ويستهلك ا�
 
   await sheet(page).getByText("ملء الصفحة تلقائياً").click()
   await expect.poll(async () => (await pageFit(mobileCanvas(page))).fontPx).toBe(filled.fontPx)
+})
+
+const savedList = (page: Page) => page.getByRole("dialog", { name: "النعوات السابقة" })
+
+async function openSavedList(page: Page) {
+  await page.getByRole("button", { name: "النعوات السابقة" }).click()
+  await expect(savedList(page)).toBeVisible()
+}
+
+test("زرا نعوة جديدة والنعوات السابقة ظاهران بنصهما على الشاشات الضيقة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    for (const name of ["نعوة جديدة", "النعوات السابقة"]) {
+      const button = page.getByRole("button", { name })
+      await expect(button).toBeInViewport({ ratio: 1 })
+      await expect(button).toContainText(/جديدة|السابقة/)
+    }
+    await expect(page.getByRole("link", { name: "الذهاب إلى الصفحة الرئيسية" })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), String(width)).toBeLessThanOrEqual(0)
+  }
+})
+
+test("نعوة جديدة ثم العودة إلى السابقة وتعديلها، ولا تضيع أي منهما", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.getByRole("button", { name: "نعوة جديدة" }).click()
+  await expect(mobileCanvas(page)).not.toContainText("يوسف اختبار نوري")
+  await sheet(page).getByRole("button", { name: "الاسم والهوية" }).click()
+  await sheet(page).locator('[data-field="name"] input').fill("كمال اختبار درويش")
+  // فوراً بعد الكتابة، قبل مهلة الحفظ: آخر تعديل لا يضيع.
+  await page.getByRole("button", { name: "نعوة جديدة" }).click()
+
+  await openSavedList(page)
+  await expect(savedList(page)).toContainText("كمال اختبار درويش")
+  await savedList(page).getByRole("button", { name: /يوسف اختبار نوري/ }).click()
+  await expect(mobileCanvas(page)).toContainText("غازي وفيصل وفاروق")
+  await sheet(page).getByRole("button", { name: "الصلاة والدفن" }).click()
+  await sheet(page).locator('[data-field="prayerLocation"] input').fill("مسجد التعديل اللاحق")
+  await page.waitForTimeout(400)
+  await openEditor(page)
+  await expect(mobileCanvas(page)).toContainText("مسجد التعديل اللاحق")
+  await openSavedList(page)
+  await expect(savedList(page).getByRole("button", { name: "حذف النعوة" })).toHaveCount(2)
+})
+
+test("كتابة اسم شخص آخر فوق نعوة محفوظة تُبقي السابقة كما كانت بلا مغادرة الشاشة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await sheet(page).getByRole("button", { name: "الاسم والهوية" }).click()
+  const name = sheet(page).locator('[data-field="name"] input')
+  await name.fill("")
+  await page.waitForTimeout(400)
+  await name.pressSequentially("كمال اختبار درويش", { delay: 30 })
+  await name.blur()
+  await expect(page.getByRole("status").filter({ hasText: "بقيت نعوة «الحاج يوسف اختبار نوري» محفوظة" })).toBeVisible()
+  await expect(name).toHaveValue("كمال اختبار درويش")
+
+  await page.waitForTimeout(300)
+  await openEditor(page)
+  await expect(mobileCanvas(page)).toContainText("كمال اختبار درويش")
+  await openSavedList(page)
+  await expect(savedList(page).getByRole("button", { name: "حذف النعوة" })).toHaveCount(2)
+  await savedList(page).getByRole("button", { name: /يوسف اختبار نوري/ }).click()
+  await expect(mobileCanvas(page)).toContainText("يوسف اختبار نوري")
+})
+
+test("تصحيح الاسم يدمج النسختين في نعوة واحدة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await sheet(page).getByRole("button", { name: "الاسم والهوية" }).click()
+  const name = sheet(page).locator('[data-field="name"] input')
+  await name.fill("يوسف اختبار النوري")
+  await name.blur()
+  await expect(page.getByRole("button", { name: "هذا تصحيح للاسم فقط" })).toHaveCount(0)
+
+  await name.fill("يونس اختبار النوري")
+  await name.blur()
+  await page.getByRole("button", { name: "هذا تصحيح للاسم فقط" }).click()
+  await page.waitForTimeout(400)
+  await openSavedList(page)
+  await expect(savedList(page).getByRole("button", { name: "حذف النعوة" })).toHaveCount(1)
+  await expect(savedList(page)).toContainText("يونس اختبار النوري")
+})
+
+test("حذف النعوة المفتوحة لا يعيدها، ولصق نص شخص آخر يُبقي السابقة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await pasteMessage(page)
+  await sheet(page).getByRole("button", { name: "تعبئة الحقول المحددة" }).click()
+  await expect(page.getByText("بقيت نعوة «الحاج يوسف اختبار نوري» محفوظة")).toBeVisible()
+
+  await openSavedList(page)
+  const rows = savedList(page).getByRole("button", { name: "حذف النعوة" })
+  await expect(rows).toHaveCount(2)
+  await rows.first().click()
+  await savedList(page).getByRole("button", { name: "تأكيد حذف النعوة نهائياً" }).click()
+  await expect(rows).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await openEditor(page)
+  await openSavedList(page)
+  await expect(rows).toHaveCount(1)
+  await expect(savedList(page)).toContainText("يوسف اختبار نوري")
+  await expect(savedList(page)).not.toContainText("سامر")
 })

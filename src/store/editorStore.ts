@@ -33,6 +33,12 @@ interface EditorState {
    * أو startNewObituary() إن لم توجد) ثم تتجدّد مع كل نعوة جديدة (reset/loadData/loadSample).
    */
   archiveKey: string
+  /**
+   * يتغيّر مع كل نعوة تُفتح أو تبدأ، فيُعاد تركيب المحرر بها. منفصل عن archiveKey لأن
+   * ذاك يتغيّر أيضاً أثناء الكتابة (فصل نعوة باسم جديد)، وإعادة التركيب حينها تُفقد
+   * الحقل تركيزه وتعيد الجوال إلى القائمة.
+   */
+  mountKey: string
   /** أول فتح للمحرر بلا نعوة محفوظة: معرّف جديد وتواريخ اليوم، بلا مسح ما كُتب قبل اكتمال التحميل. */
   startNewObituary: () => void
 
@@ -40,6 +46,10 @@ interface EditorState {
   draftsReady: boolean
   /** فشل آخر حفظ في المتصفح (امتلاء المساحة أو تخزين معطّل) — يظهر تنبيه في CreateHeader. */
   draftSaveFailed: boolean
+  /** معرّفات النعوات المحفوظة في هذا المتصفح. */
+  savedIds: string[]
+  /** نعوة بقيت محفوظة وحدها لأن اسم الفقيد استُبدل باسم شخص آخر (راجع useObituaryAutosave). */
+  keptPrevious: { id: string; name: string } | null
   /** يفتح نعوة محفوظة في المحرر — راجع useObituaryAutosave وSavedObituaries.tsx. */
   openObituary: (id: string, data: ObituaryData) => void
 
@@ -157,6 +167,9 @@ export function withDefaultDates(data: ObituaryData, dateISO: string = todayISO(
   }
 }
 
+/** هوية نعوة فُتحت أو بدأت للتو. */
+const identity = (id: string = crypto.randomUUID()) => ({ archiveKey: id, mountKey: id, keptPrevious: null })
+
 export const useEditorStore = create<EditorState>((set) => ({
   data: createEmptyData(),
 
@@ -179,11 +192,14 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => (s.fitStatus === fitStatus && s.fitAtBaseSize === fitAtBaseSize ? s : { fitStatus, fitAtBaseSize })),
 
   archiveKey: "",
-  startNewObituary: () => set((s) => ({ data: withDefaultDates(s.data), archiveKey: crypto.randomUUID() })),
+  mountKey: "",
+  startNewObituary: () => set((s) => ({ data: withDefaultDates(s.data), ...identity() })),
 
   draftsReady: false,
   draftSaveFailed: false,
-  openObituary: (id, data) => set({ data: withAutoRelativesOrder(data), archiveKey: id }),
+  savedIds: [],
+  keptPrevious: null,
+  openObituary: (id, data) => set({ data: withAutoRelativesOrder(data), ...identity(id) }),
 
   previewBodyFontFamily: undefined,
   previewNameFontFamily: undefined,
@@ -295,7 +311,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   applyToData: (update) => set((s) => ({ data: update(s.data) })),
 
   // نعوة جديدة = ملف أرشيف جديد في Drive — تجديد archiveKey مع كل استبدال كامل للبيانات.
-  loadSample: () => set({ data: SAMPLE_OBITUARY_DATA, archiveKey: crypto.randomUUID() }),
-  reset: () => set({ data: withDefaultDates(createEmptyData()), archiveKey: crypto.randomUUID() }),
-  loadData: (data) => set({ data: withAutoRelativesOrder(data), archiveKey: crypto.randomUUID() }),
+  loadSample: () => set({ data: SAMPLE_OBITUARY_DATA, ...identity() }),
+  reset: () => set({ data: withDefaultDates(createEmptyData()), ...identity() }),
+  loadData: (data) => set({ data: withAutoRelativesOrder(data), ...identity() }),
 }))

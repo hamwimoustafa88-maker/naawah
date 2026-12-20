@@ -1,16 +1,21 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, FolderOpen, Plus, Trash2, X } from "lucide-react"
+import { Check, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react"
 import { deleteSavedObituary, listSavedObituaries, type SavedObituary } from "@/lib/drafts/savedObituaries"
 import { deceasedNameLine } from "@/lib/obituary/render"
 import { useEditorStore } from "@/store/editorStore"
 
-/** زر "نعواتي" في ترويسة المحرر ونافذة النعوات المحفوظة في هذا المتصفح. */
+/** زرا «نعوة جديدة» و«النعوات السابقة» في الترويسة، بنص ظاهر على الجوال أيضاً. */
+export const HEADER_LABEL_BUTTON_CLASS =
+  "inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-(--home-border) px-2.5 text-xs font-medium text-(--home-fg) transition-colors hover:bg-(--home-bg) disabled:pointer-events-none disabled:opacity-40 sm:gap-1.5 sm:px-3 sm:text-sm"
+
+/** زر "النعوات السابقة" في ترويسة المحرر ونافذة النعوات المحفوظة في هذا المتصفح. */
 export function SavedObituaries() {
   const archiveKey = useEditorStore((s) => s.archiveKey)
   const openObituary = useEditorStore((s) => s.openObituary)
   const reset = useEditorStore((s) => s.reset)
+  const savedCount = useEditorStore((s) => s.savedIds.length)
   const [items, setItems] = useState<SavedObituary[] | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [error, setError] = useState(false)
@@ -33,7 +38,9 @@ export function SavedObituaries() {
 
   const loadItems = async () => {
     try {
-      setItems(await listSavedObituaries())
+      const saved = await listSavedObituaries()
+      setItems(saved)
+      useEditorStore.setState({ savedIds: saved.map((item) => item.id) })
     } catch (err) {
       console.error(err)
       setItems([])
@@ -57,8 +64,9 @@ export function SavedObituaries() {
       return
     }
     try {
-      await deleteSavedObituary(item.id)
+      // التفريغ أولاً: يحفظ آخر تعديل معلَّق في النعوة، فلو تأخّر عن الحذف أعادها.
       if (item.id === archiveKey) reset()
+      await deleteSavedObituary(item.id)
       setConfirmDeleteId(null)
       await loadItems()
     } catch (err) {
@@ -72,12 +80,18 @@ export function SavedObituaries() {
       <button
         type="button"
         onClick={loadItems}
-        aria-label="نعواتي المحفوظة"
-        title="نعواتي المحفوظة"
-        className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-(--home-border) text-sm font-medium text-(--home-fg) transition-colors hover:bg-(--home-bg) sm:w-auto sm:px-3"
+        aria-label="النعوات السابقة"
+        title="افتح نعوة محفوظة في هذا المتصفح وعدّلها"
+        className={HEADER_LABEL_BUTTON_CLASS}
       >
-        <FolderOpen size={16} />
-        <span className="hidden sm:inline">نعواتي</span>
+        <FolderOpen size={16} className="max-[359px]:hidden" />
+        <span className="lg:hidden">السابقة</span>
+        <span className="hidden lg:inline">النعوات السابقة</span>
+        {savedCount > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">
+            {savedCount.toLocaleString("ar-EG")}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -85,12 +99,12 @@ export function SavedObituaries() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="نعواتي المحفوظة"
+            aria-label="النعوات السابقة"
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 rounded-xl bg-white p-4 text-foreground shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">نعواتي</h2>
+              <h2 className="text-base font-bold">النعوات السابقة</h2>
               <button type="button" onClick={close} aria-label="إغلاق" className="text-black/60 hover:text-black/80">
                 <X size={18} />
               </button>
@@ -113,14 +127,17 @@ export function SavedObituaries() {
               )}
               {items.map((item) => (
                 <div key={item.id} className="flex items-center gap-2 rounded-lg border border-black/20 p-2">
-                  <button type="button" onClick={() => handleOpen(item)} className="min-w-0 flex-1 text-right hover:text-accent">
-                    <span className="block truncate text-sm font-medium">
-                      {deceasedNameLine(item.data.deceased) || "نعوة بدون اسم"}
-                    </span>
-                    <span className="block text-xs text-black/65">
-                      {item.id === archiveKey
-                        ? "مفتوحة الآن"
-                        : new Date(item.lastUsedAt).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" })}
+                  <button type="button" onClick={() => handleOpen(item)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-right hover:text-accent">
+                    <Pencil size={16} aria-hidden="true" className="shrink-0 text-accent" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {deceasedNameLine(item.data.deceased) || "نعوة بدون اسم"}
+                      </span>
+                      <span className="block text-xs text-black/65">
+                        {item.id === archiveKey
+                          ? "مفتوحة الآن"
+                          : new Date(item.lastUsedAt).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" })}
+                      </span>
                     </span>
                   </button>
                   <button
@@ -148,7 +165,7 @@ export function SavedObituaries() {
             </div>
 
             <p className="text-xs leading-relaxed text-black/65">
-              تُحفظ مسوّداتك تلقائياً في هذا المتصفح، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
+              اضغط على الاسم لفتح النعوة وتعديلها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
             </p>
           </div>
         </div>

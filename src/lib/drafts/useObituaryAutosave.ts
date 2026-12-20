@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect } from "react"
-import { listSavedObituaries, requestDurableStorage, saveObituary } from "@/lib/drafts/savedObituaries"
+import { isDifferentPerson } from "@/lib/drafts/samePerson"
+import { deleteSavedObituary, listSavedObituaries, requestDurableStorage, saveObituary } from "@/lib/drafts/savedObituaries"
+import { deceasedNameLine } from "@/lib/obituary/render"
 import type { ObituaryData } from "@/lib/obituary/types"
 import { createEmptyData, useEditorStore, withDefaultDates } from "@/store/editorStore"
 
@@ -39,24 +41,32 @@ function shouldStartBlank(): boolean {
   }
 }
 
-/** يستعيد آخر نعوة عند فتح المحرر، ثم يحفظ كل تعديل تلقائياً في المتصفح. */
+const isEditingName = () => Boolean(document.activeElement?.closest('[data-field="name"]'))
+
+/**
+ * يستعيد آخر نعوة عند فتح المحرر، ثم يحفظ كل تعديل تلقائياً في المتصفح.
+ *
+ * لكل فقيد نعوة محفوظة وحدها: إن استُبدل الاسم باسم شخص آخر فوق نعوة محفوظة، تبقى
+ * السابقة كما كانت قبل تغيير الاسم، وتُحفظ الحالية بمعرّف جديد (وملف أرشيف جديد).
+ */
 export function useObituaryAutosave() {
   useEffect(() => {
     const { getState, setState, subscribe } = useEditorStore
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    // نعوة حُفظت سابقاً تبقى تُحفظ حتى لو أُفرغت حقولها، كي لا يعود النص الممسوح عند إعادة الفتح.
-    let storedId: string | undefined
+    /** آخر حالة للنعوة باسم مكتمل — هي ما يبقى محفوظاً إن صار الاسم لشخص آخر. */
+    let settled: { id: string; data: ObituaryData } | undefined
 
-    const save = () => {
-      clearTimeout(timer)
-      timer = undefined
-      const { data, archiveKey } = getState()
-      if (!archiveKey) return
-      if (storedId !== archiveKey && isBlankObituary(data)) return
-      storedId = archiveKey
-      setStartBlank(false)
-      saveObituary({ id: archiveKey, data, lastUsedAt: Date.now() })
+    const persist = (id: string, data: ObituaryData) => {
+      if (!id) return
+      // نعوة حُفظت سابقاً تبقى تُحفظ حتى لو أُفرغت حقولها، كي لا يعود النص الممسوح عند إعادة الفتح.
+      const { savedIds } = getState()
+      if (!savedIds.includes(id)) {
+        if (isBlankObituary(data)) return
+        setState({ savedIds: [...savedIds, id] })
+      }
+      if (id === getState().archiveKey) setStartBlank(false)
+      saveObituary({ id, data, lastUsedAt: Date.now() })
         .then(() => {
           setState({ draftSaveFailed: false })
           requestDurableStorage()
@@ -67,22 +77,82 @@ export function useObituaryAutosave() {
         })
     }
 
+    const save = () => {
+      clearTimeout(timer)
+      timer = undefined
+      persist(getState().archiveKey, getState().data)
+    }
+    const scheduleSave = () => {
+      clearTimeout(timer)
+      timer = setTimeout(save, SAVE_DELAY_MS)
+    }
     const flush = () => {
       if (timer !== undefined) save()
     }
+
+    const holdsAnotherPerson = (id: string, data: ObituaryData) =>
+      settled?.id === id && isDifferentPerson(settled.data.deceased.name, data.deceased.name)
+
+    /** اكتملت كتابة الاسم (غادر المستخدم الحقل، أو عبّأه اللصق): يُفصل إن كان لشخص آخر. */
+    const settleName = () => {
+      const { archiveKey, data } = getState()
+      if (!archiveKey || !data.deceased.name.trim()) return
+      const previous = settled
+      if (previous && holdsAnotherPerson(archiveKey, data)) {
+        const id = crypto.randomUUID()
+        settled = { id, data }
+        setState({ archiveKey: id, keptPrevious: { id: previous.id, name: deceasedNameLine(previous.data.deceased) } })
+        persist(previous.id, previous.data)
+        save()
+      } else {
+        settled = { id: archiveKey, data }
+      }
+    }
+    const onFocusOut = (event: FocusEvent) => {
+      if ((event.target as Element).closest('[data-field="name"]')) settleName()
+    }
+
     // الجوال قد يقتل الصفحة بلا إنذار بعد إخفائها، فلا ننتظر انتهاء المهلة.
-    const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") flush()
+    const saveBeforeLeaving = () => {
+      settleName()
+      flush()
+    }
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") saveBeforeLeaving()
     }
 
     const unsubscribe = subscribe((state, previous) => {
-      if (previous.archiveKey && state.archiveKey !== previous.archiveKey && isBlankObituary(state.data)) setStartBlank(true)
+      if (state.archiveKey !== previous.archiveKey) {
+        // البيانات نفسها بمعرّف آخر: فصل أو دمج، وصاحبه يتولّى الحفظ.
+        if (state.data === previous.data) {
+          settled = { id: state.archiveKey, data: state.data }
+          return
+        }
+        // فُتحت نعوة أخرى أو بدأت جديدة قبل انتهاء مهلة الحفظ: لا يضيع آخر ما كُتب في السابقة.
+        if (previous.archiveKey && timer !== undefined) {
+          clearTimeout(timer)
+          timer = undefined
+          if (settled && holdsAnotherPerson(previous.archiveKey, previous.data)) {
+            persist(settled.id, settled.data)
+            persist(crypto.randomUUID(), previous.data)
+          } else {
+            persist(previous.archiveKey, previous.data)
+          }
+        }
+        if (previous.archiveKey && isBlankObituary(state.data)) setStartBlank(true)
+        settled = state.data.deceased.name.trim() ? { id: state.archiveKey, data: state.data } : undefined
+        scheduleSave()
+        return
+      }
       if (state.data === previous.data) return
-      clearTimeout(timer)
-      timer = setTimeout(save, SAVE_DELAY_MS)
+      scheduleSave()
+      if (state.data.deceased.name === settled?.data.deceased.name) settled = { id: state.archiveKey, data: state.data }
+      // اللصق والتراجع يغيّران الاسم بلا دخول حقله، فلا مغادرة تُنتظر. بعد انتهاء هذا التحديث لا داخله.
+      else if (!isEditingName()) queueMicrotask(settleName)
     })
-    document.addEventListener("visibilitychange", flushWhenHidden)
-    window.addEventListener("pagehide", flush)
+    document.addEventListener("focusout", onFocusOut)
+    document.addEventListener("visibilitychange", saveWhenHidden)
+    window.addEventListener("pagehide", saveBeforeLeaving)
 
     listSavedObituaries()
       .catch((err) => {
@@ -91,6 +161,7 @@ export function useObituaryAutosave() {
       })
       .then((saved) => {
         if (cancelled) return
+        setState({ savedIds: saved.map((item) => item.id) })
         const latest = shouldStartBlank() ? undefined : saved[0]
         if (latest) getState().openObituary(latest.id, latest.data)
         else if (!getState().archiveKey) getState().startNewObituary()
@@ -100,10 +171,20 @@ export function useObituaryAutosave() {
     return () => {
       cancelled = true
       unsubscribe()
-      document.removeEventListener("visibilitychange", flushWhenHidden)
-      window.removeEventListener("pagehide", flush)
-      flush()
+      document.removeEventListener("focusout", onFocusOut)
+      document.removeEventListener("visibilitychange", saveWhenHidden)
+      window.removeEventListener("pagehide", saveBeforeLeaving)
+      saveBeforeLeaving()
       setState({ draftsReady: false })
     }
   }, [])
+}
+
+/** كان تغيير الاسم تصحيحاً لا نعوة جديدة: تحلّ الحالية محل السابقة وتُحذف النسخة الزائدة. */
+export async function mergeIntoPrevious(): Promise<void> {
+  const { archiveKey, data, keptPrevious, savedIds } = useEditorStore.getState()
+  if (!keptPrevious) return
+  useEditorStore.setState({ archiveKey: keptPrevious.id, keptPrevious: null, savedIds: savedIds.filter((id) => id !== archiveKey) })
+  await saveObituary({ id: keptPrevious.id, data, lastUsedAt: Date.now() })
+  await deleteSavedObituary(archiveKey)
 }

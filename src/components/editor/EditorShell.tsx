@@ -60,7 +60,7 @@ const editOnDesktop = (target: EditTarget) => revealSection(target, { focus: tru
 
 export function EditorShell() {
   const data = useEditorStore((s) => s.data)
-  const archiveKey = useEditorStore((s) => s.archiveKey)
+  const mountKey = useEditorStore((s) => s.mountKey)
 
   useObituaryAutosave()
   useObituaryHistory()
@@ -68,7 +68,7 @@ export function EditorShell() {
   // key إلزامي: مكوّنات كثيرة تشتق حالتها المحلية من البيانات عند التركيب فقط (سطر
   // الزوج المطوي، الحقول المخصّصة…)، فبلا إعادة تركيب تظهر النعوة المستعادة بحقول مطوية.
   return (
-    <Fragment key={archiveKey}>
+    <Fragment key={mountKey}>
       {/* الجوال: معاينة حية دائمة الظهور + بوب-أب أقسام صغيرة سريعة (راجع mobile/MobileEditorView.tsx) */}
       <div className="lg:hidden">
         <MobileEditorView />
