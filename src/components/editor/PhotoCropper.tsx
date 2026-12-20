@@ -14,10 +14,11 @@ import {
 import type { PhotoCrop } from "@/lib/obituary/types"
 
 export function PhotoCropper({
-  photoDataUrl, crop, onChange,
+  photoDataUrl, crop, borderRadius, onChange,
 }: {
   photoDataUrl: string
   crop: PhotoCrop
+  borderRadius?: string
   onChange: (crop: PhotoCrop) => void
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -71,8 +72,9 @@ export function PhotoCropper({
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
         onPointerCancel={endDrag}
-        className="mx-auto overflow-hidden rounded-md border border-black/25 bg-black/5"
+        className="mx-auto overflow-hidden border border-black/25 bg-black/5"
         style={{
+          borderRadius,
           width: PHOTO_FRAME_WIDTH_PX,
           height: PHOTO_FRAME_HEIGHT_PX,
           position: "relative",

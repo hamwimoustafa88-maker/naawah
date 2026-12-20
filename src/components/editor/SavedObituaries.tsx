@@ -1,14 +1,79 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Check, Copy, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react"
-import { deleteSavedObituary, listSavedObituaries, type SavedObituary } from "@/lib/drafts/savedObituaries"
+import { useEffect, useRef, useState } from "react"
+import { Check, Copy, Download, FolderOpen, Pencil, Plus, Trash2, Upload, X } from "lucide-react"
+import { Button } from "@/components/ui/Button"
+import { backupFileName, obituariesToRestore, parseBackup, serializeBackup } from "@/lib/drafts/backup"
+import { deleteSavedObituary, listSavedObituaries, saveObituary, type SavedObituary } from "@/lib/drafts/savedObituaries"
+import { downloadBlob } from "@/lib/export/download"
 import { deceasedNameLine } from "@/lib/obituary/render"
 import { useEditorStore } from "@/store/editorStore"
 
 /** زرا «نعوة جديدة» و«النعوات السابقة» في الترويسة، بنص ظاهر على الجوال أيضاً. */
 export const HEADER_LABEL_BUTTON_CLASS =
   "inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-(--home-border) px-2.5 text-xs font-medium text-(--home-fg) transition-colors hover:bg-(--home-bg) disabled:pointer-events-none disabled:opacity-40 sm:gap-1.5 sm:px-3 sm:text-sm"
+
+/** حفظ النعوات في ملف وفتحها على جهاز آخر — المتصفح وحده لا يحفظها إن مُسحت بياناته أو تبدّل الهاتف. */
+function BackupActions({ items, onRestored }: { items: SavedObituary[]; onRestored: () => Promise<void> }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
+
+  const save = () => {
+    // المفتوحة الآن قد تحمل تعديلاً أحدث من المحفوظ.
+    const { archiveKey, data } = useEditorStore.getState()
+    const latest = items.map((item) => (item.id === archiveKey ? { ...item, data } : item))
+    downloadBlob(new Blob([serializeBackup(latest)], { type: "application/json" }), backupFileName())
+    setMessage({ text: "حُفظت كل النعوات في ملف واحد. انقله إلى الجهاز الآخر، ثم اختر «استعادة من ملف» هناك.", isError: false })
+  }
+
+  const restore = async (file: File) => {
+    try {
+      const { obituaries, skipped } = parseBackup(await file.text())
+      const restored = obituariesToRestore(obituaries, await listSavedObituaries())
+      for (const item of restored) await saveObituary(item)
+      await onRestored()
+      const count = (n: number) => n.toLocaleString("ar-EG")
+      const parts = [
+        `النعوات المضافة: ${count(restored.length)}.`,
+        obituaries.length > restored.length && `موجودة هنا مسبقاً: ${count(obituaries.length - restored.length)}.`,
+        skipped > 0 && `تالفة لم تُضف: ${count(skipped)}.`,
+      ]
+      setMessage({ text: parts.filter(Boolean).join(" "), isError: skipped > 0 })
+    } catch (err) {
+      console.error(err)
+      setMessage({ text: "تعذّرت الاستعادة. اختر ملف النسخة الاحتياطية المحفوظ من هذا الموقع.", isError: true })
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-black/15 pt-3">
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={save} disabled={items.length === 0} className="h-10 flex-1 gap-1.5 px-2 text-xs">
+          <Download size={16} />
+          حفظ نسخة احتياطية
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} className="h-10 flex-1 gap-1.5 px-2 text-xs">
+          <Upload size={16} />
+          استعادة من ملف
+        </Button>
+        {/* بلا accept: أندرويد يعطّل الملف في القائمة إن وصله عبر واتساب بنوع غير معروف. */}
+        <input
+          ref={inputRef}
+          type="file"
+          aria-label="ملف النسخة الاحتياطية"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            // التفريغ يسمح باختيار الملف نفسه مرة ثانية.
+            e.target.value = ""
+            if (file) void restore(file)
+          }}
+        />
+      </div>
+      {message && <p role="status" className={message.isError ? "text-xs font-medium text-red-600" : "text-xs font-medium text-green-800"}>{message.text}</p>}
+    </div>
+  )
+}
 
 /** زر "النعوات السابقة" في ترويسة المحرر ونافذة النعوات المحفوظة في هذا المتصفح. */
 export function SavedObituaries() {
@@ -182,8 +247,10 @@ export function SavedObituaries() {
               ))}
             </div>
 
+            <BackupActions items={items} onRestored={loadItems} />
+
             <p className="text-xs leading-relaxed text-black/65">
-              اضغط على الاسم لفتح النعوة وتعديلها، أو على زر النسخ لإعداد نعوة الأربعين أو الذكرى السنوية بالبيانات نفسها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
+              اضغط على الاسم لفتح النعوة وتعديلها، أو على زر النسخ لإعداد نعوة الأربعين أو الذكرى السنوية بالبيانات نفسها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها، فاحفظ نسخة احتياطية لنقلها إلى جهاز آخر. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
             </p>
           </div>
         </div>

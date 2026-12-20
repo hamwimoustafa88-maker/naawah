@@ -1,5 +1,6 @@
 // ما أُنجز وما ينقص في النعوة — مصدر واحد لعلامات الأقسام، وملخّص المحرر، وتنبيهات ما قبل التصدير.
 
+import { staleCustomTexts } from "./customTexts"
 import { condolenceLines, isUnfinishedProcession, relativesBlocks } from "./render"
 import type { ObituaryData } from "./types"
 
@@ -42,6 +43,7 @@ export type SectionStatus = "done" | "missing"
 /** حالة قسم واحد في قائمة الجوال — undefined لقسم اختياري لم يُملأ، أو لا يُوصف بالاكتمال. */
 export function sectionStatus(data: ObituaryData, navId: string): SectionStatus | undefined {
   if (missingEssentials(data).some((item) => item.navId === navId)) return "missing"
+  if (staleCustomTexts(data).some((text) => text.navId === navId)) return "missing"
   return isFilled(data, navId) ? "done" : undefined
 }
 

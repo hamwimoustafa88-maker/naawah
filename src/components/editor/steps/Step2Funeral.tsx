@@ -9,8 +9,7 @@ import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
 import { CONDOLENCE_TIME_OPTIONS, todayISO } from "@/lib/obituary/defaults"
 import { formatDays, formatDualDate } from "@/lib/obituary/hijri"
 import {
-  condolenceDates, defaultClosingDua, defaultCondolencesGeneral, defaultMourningLine, defaultPrintFooterText,
-  defaultProcessionFrom, isUnfinishedProcession,
+  condolenceDates, defaultCondolencesGeneral, defaultProcessionFrom, isUnfinishedProcession,
 } from "@/lib/obituary/render"
 import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
@@ -101,7 +100,7 @@ export function PrayerBurialFields() {
       {showMore && (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <FieldGroup label="تاريخ الصلاة والدفن" hint="تاريخ اليوم افتراضياً، ويمكن تغييره">
+            <FieldGroup field="burialDate" label="تاريخ الصلاة والدفن" hint="تاريخ اليوم افتراضياً، ويمكن تغييره">
               <Input
                 type="date"
                 value={funeral.burialDateISO ?? ""}
@@ -340,12 +339,9 @@ export function FillGapFields() {
 }
 
 export function CustomTextsFields() {
-  const deceased = useEditorStore((s) => s.data.deceased)
   const funeral = useEditorStore((s) => s.data.funeral)
-  const customTexts = useEditorStore((s) => s.data.customTexts)
   const templateId = useEditorStore((s) => s.data.templateId)
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
-  const updateCustomText = useEditorStore((s) => s.updateCustomText)
 
   // نفس منطق printFooterText() في render.ts: الحالة الفعلية = قيمة صريحة، وإلا اقتراح القالب.
   const templateSuggestsFooter = getTemplate(templateId).showPrintFooter
@@ -357,24 +353,12 @@ export function CustomTextsFields() {
         كل جملة ثابتة في النعوة قابلة للتحكم — فعّل &quot;تخصيص&quot; لتغيير أي منها بنصّك الخاص.
       </p>
       <div>
-        <CustomTextOverride
-          field="mourningLine"
-          label="جملة النعي"
-          computedDefault={defaultMourningLine(deceased.gender)}
-          value={customTexts?.mourningLine}
-          onChange={(v) => updateCustomText("mourningLine", v)}
-        />
+        <CustomTextOverride textKey="mourningLine" label="جملة النعي" />
         <p className="mt-1 text-xs text-black/65">
           مدمجة الآن مع سطر الترحّم في سطر واحد — عبارة الترحّم (المرحوم/الشهيد) في (١. بيانات الفقيد) منفصلة تماماً عن هذا السطر.
         </p>
       </div>
-      <CustomTextOverride
-        field="closingDua"
-        label="خاتمة الدعاء"
-        computedDefault={defaultClosingDua(deceased.gender)}
-        value={customTexts?.closingDua}
-        onChange={(v) => updateCustomText("closingDua", v)}
-      />
+      <CustomTextOverride textKey="closingDua" label="خاتمة الدعاء" />
 
       <div className="border-t border-black/20 pt-4">
         <Checkbox
@@ -384,13 +368,7 @@ export function CustomTextsFields() {
         />
         {printFooterChecked && (
           <div className="mt-3">
-            <CustomTextOverride
-              field="printFooterText"
-              label="نص فوتر المطبعة"
-              computedDefault={defaultPrintFooterText()}
-              value={customTexts?.printFooterText}
-              onChange={(v) => updateCustomText("printFooterText", v)}
-            />
+            <CustomTextOverride textKey="printFooterText" label="نص فوتر المطبعة" />
           </div>
         )}
       </div>

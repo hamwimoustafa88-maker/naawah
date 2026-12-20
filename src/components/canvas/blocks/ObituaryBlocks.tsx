@@ -10,7 +10,7 @@ import {
   QURAN_VERSES,
 } from "@/lib/obituary/defaults"
 import { A4_HEIGHT_PX } from "@/lib/obituary/pageSize"
-import { DEFAULT_PHOTO_CROP, PHOTO_FRAME_HEIGHT_PX, PHOTO_FRAME_WIDTH_PX, photoCropTransform } from "@/lib/obituary/photoCrop"
+import { DEFAULT_PHOTO_CROP, PHOTO_FRAME_HEIGHT_PX, PHOTO_FRAME_WIDTH_PX, photoCornerRadius, photoCropTransform } from "@/lib/obituary/photoCrop"
 import {
   birthInfoLine, burialLine, closingDua, condolenceLines, deceasedNameLine, familiesLine, funeralSentence, funeralSentenceCore,
   identityParts, marhoomWord, mourningLine,
@@ -19,7 +19,7 @@ import {
 import type { RelativesDensity } from "@/components/canvas/useAutoFit"
 import { useEditorStore } from "@/store/editorStore"
 import type { RelativeTextPart } from "@/lib/obituary/grammar"
-import type { ObituaryData, PhotoCrop } from "@/lib/obituary/types"
+import type { ObituaryData, PhotoCorners, PhotoCrop } from "@/lib/obituary/types"
 import type { TemplateDefinition } from "@/lib/templates/types"
 
 /** هوامش الصفحة تتبع الخط عند التصغير، لكن لا تكبر معه — وإلا ضاعت مساحة التوسيع التلقائي. */
@@ -64,14 +64,17 @@ function relativeLabelTargetLen(labels: string[]): number {
 /** حجم اللقب نسبة إلى اسم الفقيد. */
 const NICKNAME_SCALE = 0.55
 
-/** أقصى عدد فئات وحروف في السطر الواحد لكل كثافة — الفئة الأطول من ذلك تأخذ سطرها وحدها. */
+/** أقصى عدد فئات وحروف في السطر الواحد لكل كثافة. flowing بلا حد: عرض الصفحة وحده يوزّع الفئات. */
 const RELATIVES_ROW_LIMITS: Record<RelativesDensity, { groups: number; chars: number }> = {
   stacked: { groups: 1, chars: 0 },
   paired: { groups: 2, chars: 90 },
-  flowing: { groups: Infinity, chars: 120 },
+  flowing: { groups: Infinity, chars: Infinity },
 }
 
-/** يوزّع الفئات على أسطر بترتيبها، فلا تبدأ فئة في منتصف سطر وتكتمل في التالي. */
+/**
+ * يوزّع الفئات على صفوف بترتيبها. عدد الحروف تقدير فقط؛ ما يمنع فئة من أن تبدأ في آخر سطر
+ * وتكتمل في التالي هو RELATIVE_GROUP_STYLE.
+ */
 function packRelativeRows(groups: RenderedRelativeGroup[], limits: { groups: number; chars: number }): RenderedRelativeGroup[][] {
   const rows: RenderedRelativeGroup[][] = []
   let rowChars = 0
@@ -89,6 +92,22 @@ function packRelativeRows(groups: RenderedRelativeGroup[], limits: { groups: num
   return rows
 }
 
+/**
+ * كل فئة وحدة لا تنكسر بين سطرين مع غيرها: إن لم تتّسع كاملةً في ما بقي من السطر نزلت كلها إلى
+ * سطر جديد، والأطول من سطر كامل تأخذ أسطرها وحدها. المتصفح يحسم ذلك بعرض الخط الفعلي، فيبقى
+ * صحيحاً مع كل حجم يختاره useAutoFit.
+ */
+const RELATIVE_GROUP_STYLE: CSSProperties = { display: "inline-block", maxWidth: "100%", verticalAlign: "top" }
+
+/**
+ * النقطة الفاصلة بين فئتين خلفيةٌ لمسافة لا حرف: المتصفح يلغي عرض المسافة في آخر السطر، فتختفي
+ * النقطة معها حين تنزل الفئة التالية إلى سطر جديد بدل أن تبقى معلّقة.
+ */
+const GROUP_SEPARATOR_STYLE: CSSProperties = {
+  wordSpacing: "1em",
+  background: "radial-gradient(circle closest-side, currentColor 90%, transparent) center 60% / 0.32em 0.32em no-repeat",
+}
+
 /** Chrome يوقف balance بعد ستة أسطر؛ pretty يمنع الكلمة اليتيمة في القوائم الأطول. */
 const BALANCE_MAX_CHARS = 450
 
@@ -103,9 +122,10 @@ function RelativeNames({ parts, nameStyle }: { parts: RelativeTextPart[]; nameSt
  * بالضبط (عبر lib/obituary/photoCrop.ts المشترك) فتطابق المعاينة النتيجة النهائية.
  */
 function DeceasedPhoto({
-  photoDataUrl, crop, sizeScale, style,
+  photoDataUrl, crop, corners, sizeScale, style,
 }: {
   photoDataUrl: string
+  corners?: PhotoCorners
   crop: PhotoCrop
   sizeScale: number
   style?: CSSProperties
@@ -113,7 +133,7 @@ function DeceasedPhoto({
   // ‎--fit-photo من useAutoFit: الصورة تصغر مع النص عند الكثافة، حتى ٦٠٪ من حجمها.
   const sized = (px: number) => `calc(${px * sizeScale}px * var(--fit-photo, 1))`
   return (
-    <div data-edit="static:photo" style={{ position: "relative", overflow: "hidden", width: sized(PHOTO_FRAME_WIDTH_PX), height: sized(PHOTO_FRAME_HEIGHT_PX), ...style }}>
+    <div data-edit="static:photo" style={{ position: "relative", overflow: "hidden", width: sized(PHOTO_FRAME_WIDTH_PX), height: sized(PHOTO_FRAME_HEIGHT_PX), borderRadius: photoCornerRadius(corners, sized), ...style }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- صورة بيانات المستخدم (data URL) محلياً فقط */}
       <img
         src={photoDataUrl}
@@ -395,6 +415,7 @@ export function ObituaryContent({
           <DeceasedPhoto
             photoDataUrl={deceased.photoDataUrl}
             crop={deceased.photoCrop ?? DEFAULT_PHOTO_CROP}
+            corners={deceased.photoCorners}
             sizeScale={deceased.photoSizeScale ?? 1}
             style={{ flex: "0 0 auto" }}
           />
@@ -413,6 +434,7 @@ export function ObituaryContent({
             <DeceasedPhoto
               photoDataUrl={deceased.photoDataUrl}
               crop={deceased.photoCrop ?? DEFAULT_PHOTO_CROP}
+              corners={deceased.photoCorners}
               sizeScale={deceased.photoSizeScale ?? 1}
               style={{ marginInline: "auto" }}
             />
@@ -467,14 +489,17 @@ export function ObituaryContent({
               {packRelativeRows(relatives, RELATIVES_ROW_LIMITS[density]).map((row) => (
                 <p
                   key={row[0].id}
-                  style={{ margin: 0, textWrap: row[0].text.length > BALANCE_MAX_CHARS ? "pretty" : "balance" }}
+                  style={{ margin: 0, textWrap: density === "flowing" ? "wrap" : "balance" }}
                 >
                   {row.map((g, i) => (
                     <Fragment key={g.id}>
                       {/* فاصل بصري واضح بين الفئات — الفاصلة العادية كانت تختلط بفواصل الأسماء. */}
-                      {i > 0 && <span style={{ fontWeight: 700, marginInline: "0.35em" }}> • </span>}
+                      {i > 0 && <span data-group-separator style={GROUP_SEPARATOR_STYLE}> </span>}
                       {/* مسافة غير قابلة للكسر: التسمية لا تبقى وحدها في آخر السطر. */}
-                      <span data-edit={`relative:${g.groupId}`}>
+                      <span
+                        data-edit={`relative:${g.groupId}`}
+                        style={{ ...RELATIVE_GROUP_STYLE, textWrap: g.text.length > BALANCE_MAX_CHARS ? "pretty" : "balance" }}
+                      >
                         <span style={{ fontWeight: 700 }}>{`${g.label}:\u00a0`}</span>
                         <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
                       </span>

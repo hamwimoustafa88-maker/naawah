@@ -522,3 +522,109 @@ test("اللقب يُطبع تحت الاسم بخط أصغر، ومع الصو�
   await nickname.click()
   await expect(page.locator('[data-field="nickname"]:visible input')).toBeFocused()
 })
+
+test("سطر العائلات المخصّص ينبّه بعد إضافة قريب، والتحديث يُلغى بخطوة واحدة", async ({ page }) => {
+  await nameInput(page).fill("محمود اختبار شهاب")
+  const families = page.locator('[data-section="static:families"]:visible')
+  await families.getByText("تخصيص", { exact: true }).click()
+  const text = families.getByLabel("العائلات", { exact: true })
+  await text.fill("آل شهاب وطبارة")
+  await expect(families.getByRole("status")).toHaveCount(0)
+
+  await relativeCard(page, 2).getByPlaceholder("الاسم", { exact: true }).fill("خالد")
+  await relativeCard(page, 2).getByRole("switch", { name: "زوجة" }).click()
+  await relativeCard(page, 2).getByPlaceholder("اسم زوجة (اختياري)").fill("ريم جابر")
+  await expect(families.getByRole("status")).toContainText("لا يذكر: جابر")
+  await page.waitForTimeout(700)
+  await families.getByRole("button", { name: "تحديث النص" }).click()
+  await expect(text).toHaveValue("آل شهاب وطبارة، جابر")
+  await expect(canvas(page)).toContainText("آل شهاب وطبارة، جابر")
+  await expect(families.getByRole("status")).toHaveCount(0)
+
+  await page.getByRole("button", { name: "تراجع" }).click()
+  await expect(text).toHaveValue("آل شهاب وطبارة")
+  await families.getByRole("button", { name: "إبقاؤه كما هو" }).click()
+  await expect(families.getByRole("status")).toHaveCount(0)
+  await expect(text).toHaveValue("آل شهاب وطبارة")
+})
+
+test("المراجعة على سطح المكتب: الناقص ظاهر، والسطر يضع المؤشر في حقله", async ({ page }) => {
+  await nameInput(page).fill("محمود اختبار شهاب")
+  await page.getByRole("button", { name: "مراجعة قبل التصدير" }).locator("visible=true").click()
+  const review = page.getByRole("dialog", { name: "مراجعة قبل التصدير" })
+  await expect(review).toContainText("المرحوم محمود اختبار شهاب")
+  await expect(review).toContainText("لم يُحدَّد مكان صلاة الجنازة.")
+  await review.getByRole("button", { name: /مكان الصلاة/ }).click()
+  await expect(review).toHaveCount(0)
+  await expect(prayerInput(page)).toBeFocused()
+
+  await page.getByRole("button", { name: "مراجعة قبل التصدير" }).locator("visible=true").click()
+  await page.keyboard.press("Escape")
+  await expect(review).toHaveCount(0)
+})
+
+test("نسخ النص يضع النعوة كاملة في الحافظة بلا تصدير", async ({ page, context, calls }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.getByRole("button", { name: "نسخ النص" }).locator("visible=true").click()
+  await expect(page.getByRole("button", { name: "تم النسخ" }).locator("visible=true")).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  for (const part of ["المرحوم الحاج يوسف اختبار نوري", "أخواله: غازي وفيصل وفاروق وهلال ونبيه وطلال", "ويوارى الثرى في جبانة الاختبار", "للرجال والنساء:", "الراضون بقضاء الله وقدره: آل نوري"]) {
+    expect(text).toContain(part)
+  }
+  expect(calls).toEqual({ archive: 0, stats: 0 })
+})
+
+// فئة تبدأ في آخر سطر وتكتمل في التالي، أو تبدأ بعد نهاية فئة ملتفّة، تُقرأ أسماؤها مع الفئة الخطأ.
+test("فئة القرابة لا تنكسر بين سطرين مع غيرها", async ({ page }) => {
+  const extra = ["", " الساحلي", " جابر الحلبي", " عبد الرحمن الساحلي المصري"]
+  for (const suffix of extra) {
+    const relatives = DENSE_OBITUARY.relatives.map((group) => ({
+      ...group,
+      members: group.members.map((member, i) => (i % 2 ? member : { ...member, name: member.name + suffix })),
+    }))
+    await openSavedObituary(page, { ...DENSE_OBITUARY, relatives })
+    await page.waitForTimeout(500)
+    const layout = await canvas(page).evaluate((root) => {
+      const box = (el: Element) => {
+        const { top, bottom } = el.getBoundingClientRect()
+        return { id: el.getAttribute("data-edit"), top, bottom }
+      }
+      const groups = [...root.querySelectorAll('span[data-edit^="relative:"]')].map(box)
+      const separators = [...root.querySelectorAll("[data-group-separator]")].map((el) => {
+        const previous = el.previousElementSibling!.getBoundingClientRect()
+        const next = el.nextElementSibling!.getBoundingClientRect()
+        return { sameLine: next.top < previous.bottom - 2, width: el.getBoundingClientRect().width }
+      })
+      const line = parseFloat(getComputedStyle(root.querySelector('span[data-edit^="relative:"]')!).lineHeight) * (root.getBoundingClientRect().width / (root as HTMLElement).offsetWidth)
+      return { groups, separators, line }
+    })
+    for (const group of layout.groups) {
+      const wrapped = group.bottom - group.top > layout.line * 1.5
+      const neighbours = layout.groups.filter((other) => other !== group && other.top < group.bottom - 2 && other.bottom > group.top + 2)
+      if (wrapped) expect(neighbours.map((n) => n.id), `${group.id} ملتفّة${suffix}`).toEqual([])
+    }
+    // النقطة تظهر بين فئتين في السطر نفسه فقط.
+    for (const separator of layout.separators) {
+      if (separator.sameLine) expect(separator.width).toBeGreaterThan(3)
+      else expect(separator.width).toBeLessThan(1)
+    }
+    expect((await pageFit(canvas(page))).overflowPx).toBeLessThanOrEqual(0)
+  }
+})
+
+test("حواف الصورة تتغيّر في المعاينة وإطار التعديل معاً", async ({ page }) => {
+  const photoDataUrl = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  await openSavedObituary(page, { ...DENSE_OBITUARY, deceased: { ...DENSE_OBITUARY.deceased, photoDataUrl } })
+  const frame = canvas(page).locator('[data-edit="static:photo"]')
+  const radius = () => frame.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+  const picker = page.getByRole("group", { name: "حواف الصورة" }).locator("visible=true")
+  await expect(picker.getByRole("button", { name: "مستقيمة" })).toHaveAttribute("aria-pressed", "true")
+  expect(await radius()).toBe("0px")
+  await picker.getByRole("button", { name: "دائرية" }).click()
+  await expect.poll(async () => parseFloat(await radius())).toBeGreaterThan(20)
+  await picker.getByRole("button", { name: "بيضاوية" }).click()
+  await expect.poll(radius).toBe("50%")
+  await picker.getByRole("button", { name: "مستقيمة" }).click()
+  await expect.poll(radius).toBe("0px")
+})

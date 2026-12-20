@@ -8,7 +8,7 @@
 // بلا أي كود إضافي. transform: scale(zoom) فوق ذلك يكبّر من المركز، وtranslate
 // يحرّك ضمن الهامش الناتج عن التكبير فقط (لا هامش عند zoom=1 أصلاً).
 
-import type { PhotoCrop } from "./types"
+import type { PhotoCorners, PhotoCrop } from "./types"
 
 /**
  * أبعاد إطار صورة الفقيد الثابتة: ٧×١٠سم عند 96dpi (١سم ≈ ٣٧.٨px) — طولية دائماً،
@@ -62,4 +62,20 @@ export function reclampPhotoCrop(crop: PhotoCrop): PhotoCrop {
  */
 export function photoCropTransform(crop: PhotoCrop): string {
   return `translate(${(crop.offsetXFrac - 0.5) * 100}%, ${(crop.offsetYFrac - 0.5) * 100}%) scale(${crop.zoom})`
+}
+
+/** نصف قطر الزاوية بالبكسل على الإطار بحجمه الكامل، ويصغر معه. */
+const PHOTO_CORNER_RADIUS_PX: Record<Exclude<PhotoCorners, "oval">, number> = { soft: 18, round: 48 }
+
+export const PHOTO_CORNER_OPTIONS: { corners: PhotoCorners | undefined; label: string }[] = [
+  { corners: undefined, label: "مستقيمة" },
+  { corners: "soft", label: "خفيفة" },
+  { corners: "round", label: "دائرية" },
+  { corners: "oval", label: "بيضاوية" },
+]
+
+/** قيمة border-radius لإطار الصورة؛ sized تحوّل البكسل إلى مقاس الإطار المعروض. */
+export function photoCornerRadius(corners: PhotoCorners | undefined, sized: (px: number) => string): string | undefined {
+  if (!corners) return undefined
+  return corners === "oval" ? "50%" : sized(PHOTO_CORNER_RADIUS_PX[corners])
 }

@@ -65,7 +65,7 @@ export const PASTED_MESSAGE = `إنّا لله وإنّا إليه راجعون
 للاستفسار: 70123456`
 
 const person = (name: string, extra: object = {}) => ({ id: name, name, isDeceased: false, gender: "male", ...extra })
-const group = (categoryKey: string, ...members: object[]) => ({ id: categoryKey, categoryKey, members })
+const group = (categoryKey: string, ...members: ReturnType<typeof person>[]) => ({ id: categoryKey, categoryKey, members })
 
 /** نعوة كثيفة مختلقة بترتيب فئات قديم: عدلاؤه قبل أخواله. */
 export const DENSE_OBITUARY = {

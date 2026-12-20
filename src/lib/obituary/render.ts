@@ -6,7 +6,9 @@ import {
 } from "./grammar"
 import { surnameFromWords } from "./familyNames"
 import { addDaysISO, formatClock, formatDays, formatDualDate, formatWeekdayName } from "./hijri"
-import { CATEGORY_REQUIRES_DECEASED_GENDER, DEFAULT_PRINT_FOOTER_TEXT, MOURNING_OPENINGS, SINGLE_HIDDEN_RELATIVE_CATEGORIES } from "./defaults"
+import {
+  BASMALA, CATEGORY_REQUIRES_DECEASED_GENDER, DEFAULT_PRINT_FOOTER_TEXT, MOURNING_OPENINGS, QURAN_VERSES, SINGLE_HIDDEN_RELATIVE_CATEGORIES,
+} from "./defaults"
 import type { CondolenceDetails, DeceasedInfo, FormatPrefs, FuneralInfo, ObituaryData, Person, RelativeCategoryKey, RelativeGroup } from "./types"
 
 // تُستعمل فقط حين يُستدعى identityLine بلا format صريح (توافقاً مع استدعاءات
@@ -335,6 +337,8 @@ export function lastNameOf(fullName: string): string {
 
 export const FAMILIES_LINE_PREFIX = "الراضون بقضاء الله وقدره: "
 
+export type FamiliesScope = "all" | "parents-only"
+
 /**
  * أقارب يحملون لقب أب الفقيد بالضرورة، فآخر كلمة في اسمهم الثنائي غالباً اسم أبيهم
  * لا عائلة أخرى ("عمر خالد"). أبناء الفقيدة مستثنون: يحملون لقب زوجها لا لقبها.
@@ -351,6 +355,19 @@ function sharesDeceasedSurname(categoryKey: RelativeCategoryKey, gender: Decease
  * بلا تكرار لنفس اسم العائلة، مسبوقة بـ"آل" مرة واحدة ومفصولة بفاصلة.
  */
 export function defaultFamiliesLine(data: ObituaryData): string {
+  return familiesLineFrom(allSurnames(data))
+}
+
+function familiesLineFrom(surnames: string[]): string {
+  return surnames.length > 0 ? `${FAMILIES_LINE_PREFIX}آل ${surnames.join("، ")}` : ""
+}
+
+/** ألقاب العائلات التي يذكرها السطر التلقائي، بنطاق القالب المختار. */
+export function familySurnames(data: ObituaryData, scope: FamiliesScope): string[] {
+  return scope === "parents-only" ? parentSurnames(data) : allSurnames(data)
+}
+
+function allSurnames(data: ObituaryData): string[] {
   const surnames: string[] = []
   const addSurname = (name: string | undefined) => {
     const surname = name ? lastNameOf(name) : ""
@@ -363,8 +380,7 @@ export function defaultFamiliesLine(data: ObituaryData): string {
       addSurname(member.spouseName)
     }
   }
-  if (surnames.length === 0) return ""
-  return `${FAMILIES_LINE_PREFIX}آل ${surnames.join("، ")}`
+  return surnames
 }
 
 /**
@@ -375,13 +391,15 @@ export function defaultFamiliesLine(data: ObituaryData): string {
  * مختلف) يُوحَّد لمرة واحدة.
  */
 export function parentFamiliesLine(data: ObituaryData): string {
+  return familiesLineFrom(parentSurnames(data))
+}
+
+function parentSurnames(data: ObituaryData): string[] {
   const fatherSurname = lastNameOf(data.deceased.name)
   const parentsGroup = data.relatives.find((g) => g.categoryKey === "parents")
   const mother = parentsGroup?.members.find((m) => m.gender === "female")
   const motherSurname = mother ? lastNameOf(mother.name) : ""
-  const surnames = [...new Set([fatherSurname, motherSurname].filter(Boolean))]
-  if (surnames.length === 0) return ""
-  return `${FAMILIES_LINE_PREFIX}آل ${surnames.join("، ")}`
+  return [...new Set([fatherSurname, motherSurname].filter(Boolean))]
 }
 
 /** يُلحق "وعموم أهالي {المنطقة}" بآخر السطر إن فعّلها المستخدم. */
@@ -394,8 +412,8 @@ function withAreaResidents(line: string, funeral: FuneralInfo): string {
 /** سطر العائلات — مُشتق تلقائياً من الأقارب افتراضياً، قابل للتخصيص الحرّ عبر
  * customTexts.familiesLine. scope="parents-only" يستعمل parentFamiliesLine بدل
  * defaultFamiliesLine (طرابلس وشمال لبنان حصراً، عبر template.familiesLineScope). */
-export function familiesLine(data: ObituaryData, scope: "all" | "parents-only" = "all"): string {
-  const line = data.customTexts?.familiesLine ?? (scope === "parents-only" ? parentFamiliesLine(data) : defaultFamiliesLine(data))
+export function familiesLine(data: ObituaryData, scope: FamiliesScope = "all"): string {
+  const line = data.customTexts?.familiesLine ?? familiesLineFrom(familySurnames(data, scope))
   return withAreaResidents(line, data.funeral)
 }
 
@@ -477,4 +495,43 @@ export function shareMessage(data: ObituaryData): string {
   const openingLine = name ? `انتقل إلى رحمته تعالى ${name}` : "انتقل إلى رحمته تعالى"
   const funeralParagraph = [processionLine(data), funeralSentence(data)].filter(Boolean).join(". ")
   return [openingLine, funeralParagraph, DEFAULT_PRINT_FOOTER_TEXT].filter(Boolean).join("\n\n")
+}
+
+/** النص أعلى النعوة: الآية المختارة أو النص المخصّص بدلاً منها. */
+function topVerseText(deceased: DeceasedInfo): string {
+  if (deceased.quranVerseId === "custom") return deceased.customTopText?.trim() ?? ""
+  return QURAN_VERSES.find((v) => v.id === deceased.quranVerseId)?.lines.join(" ") ?? ""
+}
+
+/**
+ * النعوة كاملة نصاً عادياً بترتيب طباعتها — لزر «نسخ النص» (رسالة واتساب أو منشور).
+ * كل سطر من الدوال نفسها التي يطبعها الكانفاس، فلا يختلف النص المنسوخ عن الصورة.
+ */
+export function obituaryText(data: ObituaryData, template: { familiesLineScope?: FamiliesScope; showPrintFooter: boolean }): string {
+  const { deceased, funeral } = data
+  const paragraphs: (string | null | undefined)[][] = [
+    [deceased.hasBasmala ? BASMALA : "", topVerseText(deceased)],
+    [funeral.institutionHeader],
+    [
+      mourningLine(data),
+      [marhoomWord(deceased), deceasedNameLine(deceased)].filter(Boolean).join(" "),
+      deceased.nickname,
+      identityLine(deceased, data.format),
+      birthInfoLine(data),
+    ],
+    relativesBlocks(data).map((block) => `${block.label}: ${block.text}`),
+    [processionLine(data), funeralSentence(data)],
+    condolenceLines(data),
+    [funeral.extraNotes],
+    [
+      closingDua(data),
+      deceased.hasInnaLillah ? "إنّا لله وإنّا إليه راجعون" : "",
+      familiesLine(data, template.familiesLineScope),
+    ],
+    [printFooterText(data, template.showPrintFooter)],
+  ]
+  return paragraphs
+    .map((lines) => lines.map((line) => line?.trim()).filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n\n")
 }

@@ -11,8 +11,11 @@ import { useEditorStore } from "@/store/editorStore"
 import { Label } from "@/components/ui/Field"
 import { PhotoCropper } from "@/components/editor/PhotoCropper"
 import {
-  DEFAULT_PHOTO_CROP, DEFAULT_PHOTO_SIZE_SCALE, PHOTO_SIZE_SCALE_MAX, PHOTO_SIZE_SCALE_MIN, PHOTO_SIZE_SCALE_STEP,
+  DEFAULT_PHOTO_CROP, DEFAULT_PHOTO_SIZE_SCALE, PHOTO_CORNER_OPTIONS, PHOTO_FRAME_HEIGHT_PX, PHOTO_FRAME_WIDTH_PX,
+  PHOTO_SIZE_SCALE_MAX, PHOTO_SIZE_SCALE_MIN, PHOTO_SIZE_SCALE_STEP, photoCornerRadius,
 } from "@/lib/obituary/photoCrop"
+import type { PhotoCorners } from "@/lib/obituary/types"
+import { cn } from "@/lib/utils/cn"
 
 /** زرا تكبير/تصغير حجم إطار الصورة نفسه على الصفحة (لا محتواها الداخلي — راجع
  * PhotoCropper.tsx لذلك) — بخطوات ١٠٪، نفس نمط أزرار تكبير المخطوطات القرآنية. */
@@ -81,9 +84,40 @@ async function preparePhoto(file: File): Promise<string> {
   }
 }
 
+function PhotoCornersPicker({ value, onChange }: { value: PhotoCorners | undefined; onChange: (corners: PhotoCorners | undefined) => void }) {
+  return (
+    <div role="group" aria-label="حواف الصورة" className="mt-2 rounded-lg bg-black/5 px-3 py-2">
+      <p className="mb-1.5 text-xs font-medium text-foreground">حواف الصورة</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {PHOTO_CORNER_OPTIONS.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={value === option.corners}
+            onClick={() => onChange(option.corners)}
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-lg border px-1 py-2 text-xs font-medium transition-colors",
+              value === option.corners ? "border-accent bg-accent text-white" : "border-black/25 bg-white text-foreground hover:bg-black/5"
+            )}
+          >
+            {/* نموذج مصغّر بنسبة الإطار الحقيقي. */}
+            <span
+              aria-hidden="true"
+              className="block border-2 border-current"
+              style={{ width: PHOTO_FRAME_WIDTH_PX / 14, height: PHOTO_FRAME_HEIGHT_PX / 14, borderRadius: photoCornerRadius(option.corners, (px) => `${px / 7}px`) }}
+            />
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function PhotoUpload() {
   const photoDataUrl = useEditorStore((s) => s.data.deceased.photoDataUrl)
   const photoCrop = useEditorStore((s) => s.data.deceased.photoCrop)
+  const photoCorners = useEditorStore((s) => s.data.deceased.photoCorners)
   const photoSizeScale = useEditorStore((s) => s.data.deceased.photoSizeScale ?? DEFAULT_PHOTO_SIZE_SCALE)
   // معطَّل افتراضياً (undefined=false) بطلب صريح — الصورة متوسِّطة فوق الاسم
   // كوضع افتراضي، لا جانب النص.
@@ -116,6 +150,7 @@ export function PhotoUpload() {
           <PhotoCropper
             photoDataUrl={photoDataUrl}
             crop={photoCrop ?? DEFAULT_PHOTO_CROP}
+            borderRadius={photoCornerRadius(photoCorners, (px) => `${px}px`)}
             onChange={(crop) => update({ photoCrop: crop })}
           />
           <button
@@ -131,6 +166,7 @@ export function PhotoUpload() {
 
           {/* حجم الصورة على الصفحة — منفصل عن التكبير/التحريك داخل الإطار أعلاه. */}
           <PhotoSizeStepper value={photoSizeScale} onChange={(v) => update({ photoSizeScale: v })} />
+          <PhotoCornersPicker value={photoCorners} onChange={(corners) => update({ photoCorners: corners })} />
         </div>
       ) : (
         <div className="flex items-center gap-3">

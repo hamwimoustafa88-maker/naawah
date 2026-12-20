@@ -5,8 +5,10 @@
 
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { AlertTriangle } from "lucide-react"
-import { createPublicLink, exportPdf, exportPng, exportPrintPdf, exportShare, type ExportKind } from "@/lib/export/actions"
+import { AlertTriangle, Download, Share2 } from "lucide-react"
+import { Button } from "@/components/ui/Button"
+import { Dialog } from "@/components/ui/Dialog"
+import { createPublicLink, exportPdf, exportPng, exportPrintPdf, exportShare, type ExportKind, type ReadyShare } from "@/lib/export/actions"
 import { exportIssues } from "@/lib/obituary/exportChecks"
 import { useEditorStore } from "@/store/editorStore"
 
@@ -27,6 +29,7 @@ export function useGuardedExport() {
   const [busy, setBusy] = useState<GuardedExportKind | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [publicLink, setPublicLink] = useState<string | null>(null)
+  const [readyShare, setReadyShare] = useState<ReadyShare | null>(null)
   const [pending, setPending] = useState<{ kind: GuardedExportKind; issues: string[] } | null>(null)
 
   const perform = async (kind: GuardedExportKind) => {
@@ -37,7 +40,7 @@ export function useGuardedExport() {
       if (kind === "png") await exportPng(data, archiveKey)
       else if (kind === "pdf") await exportPdf(data, archiveKey)
       else if (kind === "print") await exportPrintPdf(data, archiveKey)
-      else if (kind === "share") await exportShare(data, archiveKey)
+      else if (kind === "share") setReadyShare((await exportShare(data, archiveKey)) ?? null)
       else setPublicLink(await createPublicLink(data, archiveKey))
     } catch (err) {
       setError(ERROR_MESSAGES[kind])
@@ -53,7 +56,38 @@ export function useGuardedExport() {
     else void perform(kind)
   }
 
-  const dialog = pending
+  /** نقرة جديدة على صورة جاهزة: المشاركة تُفتح فوراً بلا انتظار تجهيزها. */
+  const shareReady = async (ready: ReadyShare) => {
+    setReadyShare(null)
+    try {
+      await ready.share()
+    } catch (err) {
+      setError(ERROR_MESSAGES.share)
+      console.error(err)
+    }
+  }
+
+  const readyShareDialog = readyShare && (
+    <Dialog title="الصورة جاهزة" onClose={() => setReadyShare(null)}>
+      <p className="text-sm text-black/70">استغرق تجهيز الصورة وقتاً، فطلب الهاتف ضغطة جديدة لفتح المشاركة.</p>
+      <Button size="lg" onClick={() => void shareReady(readyShare)}>
+        <Share2 size={18} />
+        شارك الآن
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => {
+          readyShare.download()
+          setReadyShare(null)
+        }}
+      >
+        <Download size={16} />
+        تحميل الصورة بدلاً من ذلك
+      </Button>
+    </Dialog>
+  )
+
+  const issuesDialog = pending
     ? createPortal(
         <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/40 p-4" onClick={() => setPending(null)}>
           <div
@@ -83,6 +117,8 @@ export function useGuardedExport() {
         document.body
       )
     : null
+
+  const dialog = issuesDialog ?? readyShareDialog
 
   return { busy, error, run, dialog, publicLink, clearPublicLink: () => setPublicLink(null) }
 }

@@ -73,6 +73,8 @@ export interface RelativeGroup {
   members: Person[]
 }
 
+export type PhotoCorners = "soft" | "round" | "oval"
+
 export interface DeceasedInfo {
   gender: Gender
   name: string
@@ -173,6 +175,8 @@ export interface DeceasedInfo {
    * يكبّر الإطار نفسه). راجع PHOTO_SIZE_SCALE_* في lib/obituary/photoCrop.ts.
    */
   photoSizeScale?: number
+  /** شكل حواف إطار الصورة — غائب = حواف مستقيمة. راجع PHOTO_CORNERS في lib/obituary/photoCrop.ts. */
+  photoCorners?: PhotoCorners
   /**
    * تخطيط الصورة: **معطَّل افتراضياً** (undefined يُعامل كـfalse — طُلب صراحةً أن
    * تكون الصورة متوسِّطة فوق الاسم افتراضياً، لا جانب النص) — الصورة جهة اليسار
@@ -276,6 +280,8 @@ export interface ObituaryData {
   templateId: string
   /** تخصيص حرّ لأي من CustomTextKey — إن غاب المفتاح يُستعمل النص المحسوب افتراضياً. */
   customTexts?: Partial<Record<CustomTextKey, string>>
+  /** النص التلقائي وقت تخصيص كل نص، لكشف ما تغيّر بعده (راجع customTexts.ts). لا يُطبع. */
+  customTextBases?: Partial<Record<CustomTextKey, string>>
   /** خط جميع نصوص النعوة (عدا اسم الفقيد الذي له تحكّمه الخاص عبر nameStyle) —
    * إن غاب يُستعمل tokens.bodyFont الخاص بالقالب المختار. */
   bodyFontFamily?: string

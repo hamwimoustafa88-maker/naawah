@@ -1,5 +1,6 @@
 // تنبيهات ما قبل التصدير — تحذيرات يمكن تجاوزها لا موانع.
 
+import { staleCustomTexts } from "./customTexts"
 import { missingEssentials } from "./progress"
 import type { ObituaryData } from "./types"
 
@@ -16,6 +17,7 @@ export function exportIssues(data: ObituaryData, fit: FitStatus): string[] {
   if (showBirthInfo && birthDateISO && deathDateISO && birthDateISO > deathDateISO) {
     issues.push("تاريخ الميلاد بعد تاريخ الوفاة.")
   }
+  issues.push(...staleCustomTexts(data).map((text) => text.message))
   if (fit === "overflow") issues.push("المحتوى أطول من صفحة A4 وسيُقصّ أسفله.")
   return issues
 }

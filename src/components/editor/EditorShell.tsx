@@ -108,7 +108,7 @@ export function EditorShell() {
           </div>
           <p className="-mt-2 text-center text-xs text-black/65">انقر على أي سطر في المعاينة لتعديله</p>
           <FitWarning />
-          <ExportBar />
+          <ExportBar onEdit={editOnDesktop} />
         </div>
       </div>
     </Fragment>

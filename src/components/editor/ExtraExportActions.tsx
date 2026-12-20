@@ -1,12 +1,16 @@
 "use client"
 
-// "رابط النعوة" — مشترك بين شريط التصدير (سطح المكتب) وأسفل معاينة الجوال.
+// المراجعة قبل التصدير، ونسخ النص، ورابط النعوة — مشتركة بين شريط التصدير (سطح المكتب) وأسفل معاينة الجوال.
 
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Check, Copy, Link2, Loader2, X } from "lucide-react"
+import { Check, Copy, Link2, ListChecks, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/Button"
+import { ReviewDialog } from "@/components/editor/ReviewDialog"
+import type { EditTarget } from "@/components/editor/revealSection"
 import { useGuardedExport } from "@/components/editor/useGuardedExport"
+import { obituaryText } from "@/lib/obituary/render"
+import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
 
 const QR_QUIET_ZONE = 4
@@ -88,20 +92,58 @@ function PublicLinkDialog({ link, deceasedName, onClose }: { link: string; decea
   )
 }
 
-export function ExtraExportActions() {
+const ACTION_CLASS = "flex-auto gap-1.5 px-2.5 text-xs whitespace-nowrap max-lg:h-10"
+const COPIED_MESSAGE_MS = 2500
+
+function CopyTextButton() {
+  const data = useEditorStore((s) => s.data)
+  const [result, setResult] = useState<"copied" | "failed" | null>(null)
+
+  useEffect(() => {
+    if (!result) return
+    const timer = setTimeout(() => setResult(null), COPIED_MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [result])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(obituaryText(data, getTemplate(data.templateId)))
+      setResult("copied")
+    } catch (err) {
+      console.error(err)
+      setResult("failed")
+    }
+  }
+
+  return (
+    <Button onClick={copy} variant="outline" size="sm" title="ينسخ النعوة كاملة نصاً، لرسالة واتساب مثلاً" className={ACTION_CLASS}>
+      {result === "copied" ? <Check size={16} /> : <Copy size={16} />}
+      <span aria-live="polite">{result === "copied" ? "تم النسخ" : result === "failed" ? "تعذّر النسخ" : "نسخ النص"}</span>
+    </Button>
+  )
+}
+
+export function ExtraExportActions({ onEdit }: { onEdit: (target: EditTarget) => void }) {
+  const [reviewing, setReviewing] = useState(false)
   const deceasedName = useEditorStore((s) => s.data.deceased.name)
   const { busy, error, run, dialog, publicLink, clearPublicLink } = useGuardedExport()
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => run("link")} disabled={busy !== null} variant="outline" size="sm" className="text-xs">
+        <Button onClick={() => setReviewing(true)} variant="outline" size="sm" className={ACTION_CLASS}>
+          <ListChecks size={16} />
+          مراجعة قبل التصدير
+        </Button>
+        <CopyTextButton />
+        <Button onClick={() => run("link")} disabled={busy !== null} variant="outline" size="sm" className={ACTION_CLASS}>
           {busy === "link" ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
           رابط ورمز QR
         </Button>
       </div>
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
       {dialog}
+      {reviewing && <ReviewDialog onEdit={onEdit} onClose={() => setReviewing(false)} />}
       {publicLink && <PublicLinkDialog link={publicLink} deceasedName={deceasedName} onClose={clearPublicLink} />}
     </div>
   )

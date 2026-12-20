@@ -34,7 +34,8 @@ export function BottomSheet({
    * للتنقّل المباشر بين الأقسام بلا رجوع للقائمة الرئيسية في كل مرة. */
   footer?: ReactNode
 }) {
-  // mounted: العنصر موجود في الـDOM (لإتاحة حركة الخروج قبل الإزالة الفعلية).
+  // mounted: يُبقي العنصر في الـDOM أثناء حركة الخروج فقط. الظهور نفسه مشتق من open: حين كان
+  // معتمداً على mounted وحدها، بقيت اللوحة أحياناً مخفية وهي مفتوحة وتمرير الصفحة مقفل خلفها.
   // entered: الحالة البصرية "مفتوح تماماً" (translate-y-0) — تُفعَّل بعد إطار واحد من التركيب.
   const [mounted, setMounted] = useState(open)
   const [entered, setEntered] = useState(false)
@@ -45,8 +46,8 @@ export function BottomSheet({
   // متتالية غير ضرورية). الإزالة الفعلية من الـDOM بعد الإغلاق تُترك لحدث onTransitionEnd أدناه.
   if (prevOpen !== open) {
     setPrevOpen(open)
-    if (open) setMounted(true)
-    else setEntered(false)
+    setMounted(true)
+    if (!open) setEntered(false)
   }
 
   useEffect(() => {
@@ -178,7 +179,7 @@ export function BottomSheet({
     }
   }, [open])
 
-  if (!mounted) return null
+  if (!open && !mounted) return null
 
   return (
     <div

@@ -7,6 +7,7 @@
 import { getTemplate } from "@/lib/templates/registry"
 import { shareMessage } from "@/lib/obituary/render"
 import { archiveExport } from "@/lib/export/archive"
+import { downloadBlob } from "@/lib/export/download"
 import type { ObituaryData } from "@/lib/obituary/types"
 
 export type ExportKind = "png" | "pdf" | "share" | "print"
@@ -76,18 +77,6 @@ function buildFileName(deceasedName: string, extension: string, suffix = ""): st
   const base = (trimmed ? `النعوة الإلكترونية - ${trimmed}` : "النعوة الإلكترونية") + suffix
   const safe = base.replace(/[\\/:*?"<>|]/g, "").trim()
   return `${safe}.${extension}`
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = filename
-  // يجب إلحاق العنصر بالمستند قبل click() — بعض المتصفحات تتجاهل تنزيل عنصر منفصل عن DOM.
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
 }
 
 async function notifyStats(data: ObituaryData) {
@@ -193,21 +182,45 @@ export async function createPublicLink(data: ObituaryData, archiveKey: string): 
  * files وtext معاً). الاحتياط (متصفحات بلا دعم مشاركة ملفات، غالباً سطح المكتب)
  * يبقى تنزيلاً صامتاً بلا نص — كما كان، خارج نطاق هذا التعديل.
  */
-export async function exportShare(data: ObituaryData, archiveKey: string) {
+/** الصورة جاهزة لكن المتصفح رفض فتح المشاركة لأن نقرة المستخدم قديمة، فيلزم نقرة جديدة. */
+export interface ReadyShare {
+  share: () => Promise<void>
+  download: () => void
+}
+
+const isShareRejection = (err: unknown, name: "AbortError" | "NotAllowedError") => err instanceof DOMException && err.name === name
+
+export async function exportShare(data: ObituaryData, archiveKey: string): Promise<ReadyShare | undefined> {
   const blob = await capturePngBlob()
   const filename = buildFileName(data.deceased.name, "png")
   const file = new File([blob], filename, { type: "image/png" })
-  if (navigator.canShare?.({ files: [file] })) {
+  const finish = () => {
+    void notifyStats(data)
+    void archiveAfterExport(data, archiveKey, "share")
+  }
+  const download = () => {
+    downloadBlob(blob, filename)
+    finish()
+  }
+  if (!navigator.canShare?.({ files: [file] })) {
+    download()
+    return
+  }
+  const share = async () => {
     try {
       await navigator.share({ files: [file], title: "نعوة", text: shareMessage(data) })
     } catch (err) {
       // إغلاق نافذة المشاركة بلا اختيار تطبيق قرار من المستخدم لا عطل.
-      if (err instanceof DOMException && err.name === "AbortError") return
+      if (isShareRejection(err, "AbortError")) return
       throw err
     }
-  } else {
-    downloadBlob(blob, filename)
+    finish()
   }
-  void notifyStats(data)
-  void archiveAfterExport(data, archiveKey, "share")
+  try {
+    await share()
+  } catch (err) {
+    // المتصفح يقبل المشاركة لثوانٍ بعد النقرة فقط، والهاتف البطيء قد يتجاوزها أثناء تجهيز الصورة.
+    if (isShareRejection(err, "NotAllowedError")) return { share, download }
+    throw err
+  }
 }

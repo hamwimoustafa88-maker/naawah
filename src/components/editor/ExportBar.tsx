@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ChevronDown, Download, FileText, ImageIcon, Loader2, Printer, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { ExtraExportActions } from "@/components/editor/ExtraExportActions"
+import type { EditTarget } from "@/components/editor/revealSection"
 import { TextSettingsPanel } from "@/components/editor/TextSettingsPanel"
 import { useGuardedExport, type GuardedExportKind } from "@/components/editor/useGuardedExport"
 
@@ -127,7 +128,7 @@ export function ExportActions({ stacked = false, settingsButton }: { stacked?: b
   )
 }
 
-export function ExportBar() {
+export function ExportBar({ onEdit }: { onEdit: (target: EditTarget) => void }) {
   return (
     <div className="flex flex-col gap-3 border-t border-black/20 pt-4">
       <ExportActions
@@ -137,7 +138,7 @@ export function ExportBar() {
           </div>
         }
       />
-      <ExtraExportActions />
+      <ExtraExportActions onEdit={onEdit} />
       <p className="text-xs leading-relaxed text-black/65">
         ملاحظة هامة: باستخدامك لهذا التطبيق فإنك تتعهد بصحة المعلومات والبيانات الواردة في تصميم النعوة.
         عند التصدير تُحفظ نسخة من النعوة في أرشيف الموقع (<Link href="/privacy" prefetch={false} className="underline">التفاصيل</Link>).

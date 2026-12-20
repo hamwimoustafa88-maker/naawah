@@ -2,6 +2,7 @@
 
 import { create } from "zustand"
 import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, createEmptyRelativeGroup, insertRelativeGroup, todayISO, withAutoRelativesOrder } from "@/lib/obituary/defaults"
+import { customTextDefault, withCustomTextBases } from "@/lib/obituary/customTexts"
 import type { BulkNameEntry } from "@/lib/obituary/bulkNames"
 import type { FitStatus } from "@/lib/obituary/exportChecks"
 import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
@@ -74,6 +75,8 @@ interface EditorState {
   updateFuneral: (patch: Partial<FuneralInfo>) => void
   updateFormat: (patch: Partial<FormatPrefs>) => void
   updateCustomText: (key: CustomTextKey, value: string | undefined) => void
+  /** يعتمد نصاً مخصّصاً مع البيانات الحالية: محدَّثاً بـvalue، أو كما هو بلا تغيير. فيختفي تنبيه قِدمه. */
+  settleCustomText: (key: CustomTextKey, value?: string) => void
   updateNameStyle: (patch: Partial<NameStyleOverride>) => void
   updateRelativeNameStyle: (patch: Partial<RelativeNameStyle>) => void
   setBodyFontFamily: (fontFamily: string | undefined) => void
@@ -204,8 +207,8 @@ export const useEditorStore = create<EditorState>((set) => ({
   savedIds: [],
   keptPrevious: null,
   copiedFrom: null,
-  openObituary: (id, data) => set({ data: withAutoRelativesOrder(data), ...identity(id) }),
-  openCopy: (data, sourceName) => set({ data: withAutoRelativesOrder({ ...data, isCopy: true }), ...identity(), copiedFrom: sourceName }),
+  openObituary: (id, data) => set({ data: withCustomTextBases(withAutoRelativesOrder(data)), ...identity(id) }),
+  openCopy: (data, sourceName) => set({ data: withCustomTextBases(withAutoRelativesOrder({ ...data, isCopy: true })), ...identity(), copiedFrom: sourceName }),
 
   previewBodyFontFamily: undefined,
   previewNameFontFamily: undefined,
@@ -226,8 +229,20 @@ export const useEditorStore = create<EditorState>((set) => ({
       const customTexts = { ...s.data.customTexts }
       if (value === undefined) delete customTexts[key]
       else customTexts[key] = value
-      return { data: { ...s.data, customTexts } }
+      const customTextBases = { ...s.data.customTextBases }
+      // تعديل الجملة باليد مراجعة لصيغتها، أما سطر العائلات فقد يُعدَّل بلا إضافة العائلة الناقصة.
+      if (key !== "familiesLine") delete customTextBases[key]
+      return { data: withCustomTextBases({ ...s.data, customTexts, customTextBases }) }
     }),
+
+  settleCustomText: (key, value) =>
+    set((s) => ({
+      data: {
+        ...s.data,
+        customTexts: value === undefined ? s.data.customTexts : { ...s.data.customTexts, [key]: value },
+        customTextBases: { ...s.data.customTextBases, [key]: customTextDefault(s.data, key) },
+      },
+    })),
 
   updateNameStyle: (patch) =>
     set((s) => ({ data: { ...s.data, nameStyle: { ...s.data.nameStyle, ...patch } } })),
@@ -314,10 +329,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       data: { ...s.data, relatives: s.data.relatives.map((g) => (g.id === groupId ? { ...g, members } : g)) },
     })),
 
-  applyToData: (update) => set((s) => ({ data: update(s.data) })),
+  applyToData: (update) => set((s) => ({ data: withCustomTextBases(update(s.data)) })),
 
   // نعوة جديدة = ملف أرشيف جديد في Drive — تجديد archiveKey مع كل استبدال كامل للبيانات.
   loadSample: () => set({ data: SAMPLE_OBITUARY_DATA, ...identity() }),
   reset: () => set({ data: withDefaultDates(createEmptyData()), ...identity() }),
-  loadData: (data) => set({ data: withAutoRelativesOrder(data), ...identity() }),
+  loadData: (data) => set({ data: withCustomTextBases(withAutoRelativesOrder(data)), ...identity() }),
 }))

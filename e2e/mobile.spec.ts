@@ -425,3 +425,141 @@ test("أزرار بطاقة القريب بمساحة لمس كافية، وال
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   await expect(page.locator("#obituary-canvas-mobile")).toContainText("وليد وخالد")
 })
+
+test("ترتيب الفئات على الجوال بالسهمين وبالسحب يصل النعوة، وزر واحد يعيد التلقائي", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  const labels = mobileCanvas(page).locator('[data-edit^="relative:"] > span:first-child')
+  await sheet(page).getByRole("button", { name: "ترتيب الفئات" }).click()
+  await expect(sheet(page).getByRole("button", { name: "التالي ←" })).toHaveCount(0)
+  await expect(sheet(page).getByRole("button", { name: "رفع الوالدين" })).toBeDisabled()
+  await sheet(page).getByRole("button", { name: "رفع بناته" }).click()
+  await expect(labels.nth(2)).toHaveText("بناته:")
+
+  const handle = (await sheet(page).getByRole("button", { name: "سحب فئة بناته" }).boundingBox())!
+  const target = (await sheet(page).getByRole("button", { name: "سحب فئة أشقاؤه" }).boundingBox())!
+  const x = handle.x + handle.width / 2
+  const startY = handle.y + handle.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] })
+  for (let step = 1; step <= 12; step++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY + ((target.y - handle.y + 8) * step) / 12 }] })
+    await page.waitForTimeout(20)
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await expect(labels.nth(4)).toHaveText("بناته:")
+
+  await sheet(page).getByRole("button", { name: "العودة إلى الترتيب التلقائي" }).click()
+  await expect(labels.nth(3)).toHaveText("بناته:")
+})
+
+test("المراجعة على الجوال: كل سطر يفتح حقله", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await sheet(page).getByRole("button", { name: "إغلاق" }).click()
+  await page.getByRole("button", { name: "مراجعة قبل التصدير" }).click()
+  const review = page.getByRole("dialog", { name: "مراجعة قبل التصدير" })
+  await expect(review).toContainText("غازي وفيصل وفاروق وهلال ونبيه وطلال")
+  await expect(review).toContainText("جبانة الاختبار")
+  await review.getByRole("button", { name: /مكان الصلاة/ }).click()
+  await expect(review).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "الصلاة والدفن" }).locator('[data-field="prayerLocation"]')).toBeInViewport()
+})
+
+test("تكبير المعاينة: نص أكبر، تنقّل بالسحب، ولمس السطر يفتح حقله", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await sheet(page).getByRole("button", { name: "إغلاق" }).click()
+  const small = (await mobileCanvas(page).boundingBox())!.width
+  await page.getByRole("button", { name: "تكبير المعاينة" }).click()
+  const zoom = page.getByRole("dialog", { name: "معاينة مكبّرة" })
+  const zoomedCanvas = zoom.locator("#obituary-canvas-zoom")
+  expect((await zoomedCanvas.boundingBox())!.width).toBeGreaterThan(small * 2)
+  // الصفحة متوسّطة أفقياً عند الفتح، وكل أطرافها قابلة للوصول.
+  const scroll = zoom.locator("[data-zoom-scroll]")
+  const position = await scroll.evaluate((el) => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth, top: el.scrollTop }))
+  expect(position.left).toBeCloseTo(position.max / 2, -1)
+  expect(position.top).toBe(0)
+
+  const before = (await zoomedCanvas.boundingBox())!.width
+  await zoom.getByRole("button", { name: "تكبير" }).click()
+  expect((await zoomedCanvas.boundingBox())!.width).toBeGreaterThan(before * 1.3)
+  // التوزيع نفسه في النسختين: التكبير بصري فقط.
+  const fontOf = (id: string) => page.locator(id).evaluate((el) => (el.children[1] as HTMLElement).style.fontSize)
+  expect(await fontOf("#obituary-canvas-zoom")).toBe(await fontOf("#obituary-canvas-mobile"))
+
+  await zoomedCanvas.locator('[data-edit-field="name"]').click()
+  await expect(zoom).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "الاسم والهوية" }).locator('[data-field="name"]')).toBeInViewport()
+})
+
+test("أزرار ما تحت المعاينة لا تفيض على الشاشات الضيقة", async ({ page }) => {
+  await sheet(page).getByRole("button", { name: "إغلاق" }).click()
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    for (const name of ["تكبير المعاينة", "مراجعة قبل التصدير", "نسخ النص", "رابط ورمز QR"]) {
+      const box = (await page.getByRole("button", { name }).boundingBox())!
+      expect(box.x, `${name} ${width}`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `${name} ${width}`).toBeLessThanOrEqual(width)
+      expect(box.height, `${name} ${width}`).toBeGreaterThanOrEqual(40)
+    }
+  }
+})
+
+/** يحاكي هاتفاً يدعم مشاركة الملفات ويرفض أول طلب لأن نقرة المستخدم صارت قديمة. */
+async function rejectFirstShare(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { shares: string[] }
+    w.shares = []
+    navigator.canShare = () => true
+    navigator.share = async (payload) => {
+      w.shares.push(`${payload?.files?.[0]?.type} ${payload?.files?.[0]?.name}`)
+      if (w.shares.length === 1) throw new DOMException("expired", "NotAllowedError")
+    }
+  })
+}
+const shares = (page: Page) => page.evaluate(() => (window as unknown as { shares: string[] }).shares)
+
+test("هاتف بطيء: الصورة الجاهزة تُشارك بضغطة ثانية بلا تجهيز جديد", async ({ page, calls }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await sheet(page).getByRole("button", { name: "إغلاق" }).click()
+  await rejectFirstShare(page)
+  await page.getByRole("button", { name: "مشاركة", exact: true }).locator("visible=true").click()
+  const ready = page.getByRole("dialog", { name: "الصورة جاهزة" })
+  await expect(ready).toBeVisible({ timeout: 20_000 })
+  expect(calls.stats).toBe(0)
+  await ready.getByRole("button", { name: "شارك الآن" }).click()
+  await expect(ready).toHaveCount(0)
+  expect(await shares(page)).toEqual(Array(2).fill("image/png النعوة الإلكترونية - يوسف اختبار نوري.png"))
+  await expect(page.getByText("تعذّرت المشاركة")).toHaveCount(0)
+  await expect.poll(() => calls.archive, { timeout: 20_000 }).toBe(1)
+  expect(calls.stats).toBe(1)
+})
+
+test("النسخة الاحتياطية تُستعاد على متصفح آخر، وتكرارها لا يضيف نسخاً", async ({ page, browser }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await openSavedList(page)
+  const download = page.waitForEvent("download")
+  await savedList(page).getByRole("button", { name: "حفظ نسخة احتياطية" }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^نسخة احتياطية للنعوات - \d{4}-\d{2}-\d{2}\.json$/)
+  const path = await file.path()
+
+  const otherContext = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: "ar", serviceWorkers: "block" })
+  const other = await otherContext.newPage()
+  await other.route("**/api/**", (route) => route.fulfill({ json: { ok: true } }))
+  await openEditor(other)
+  await openSavedList(other)
+  const input = savedList(other).getByLabel("ملف النسخة الاحتياطية")
+  await input.setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") })
+  await expect(savedList(other).getByText("تعذّرت الاستعادة")).toBeVisible()
+
+  await input.setInputFiles(path)
+  await expect(savedList(other).getByText("النعوات المضافة: ١.")).toBeVisible()
+  await savedList(other).getByRole("button", { name: /يوسف اختبار نوري/ }).click()
+  await expect(mobileCanvas(other)).toContainText("غازي وفيصل وفاروق")
+
+  await other.waitForTimeout(400)
+  await openSavedList(other)
+  await input.setInputFiles(path)
+  await expect(savedList(other).getByText("موجودة هنا مسبقاً: ١.")).toBeVisible()
+  await expect(savedList(other).getByRole("button", { name: "حذف النعوة" })).toHaveCount(1)
+  await otherContext.close()
+})

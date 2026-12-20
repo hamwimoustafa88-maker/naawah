@@ -9,16 +9,16 @@ import {
   SortableContext, arrayMove, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { ClipboardList, GripVertical, Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ClipboardList, GripVertical, Plus, Trash2 } from "lucide-react"
 import {
   CATEGORY_REQUIRES_DECEASED_GENDER, FIXED_GENDER_BY_CATEGORY, RELATIVE_CATEGORY_OPTIONS, SINGLE_HIDDEN_RELATIVE_CATEGORIES,
   honorificForGender,
 } from "@/lib/obituary/defaults"
 import { parseBulkNames } from "@/lib/obituary/bulkNames"
 import { relativeCategoryLabel } from "@/lib/obituary/grammar"
-import { defaultFamiliesLine, FAMILIES_LINE_PREFIX, visibleRelativeGroups } from "@/lib/obituary/render"
+import { relativesBlocks, visibleRelativeGroups } from "@/lib/obituary/render"
 import { useEditorStore } from "@/store/editorStore"
-import type { Person, RelativeCategoryKey } from "@/lib/obituary/types"
+import type { Person, RelativeCategoryKey, RelativeGroup } from "@/lib/obituary/types"
 import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
 import { HonorificSelect } from "@/components/editor/HonorificSelect"
 import { cn } from "@/lib/utils/cn"
@@ -249,19 +249,12 @@ export function AddRelativeCategoryField({ onAdded }: { onAdded?: (groupId: stri
  * الجمل المحسوبة (CustomTextOverride).
  */
 export function FamiliesField() {
-  const data = useEditorStore((s) => s.data)
-  const updateCustomText = useEditorStore((s) => s.updateCustomText)
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
-  const { includeAreaResidents, areaResidentsName } = data.funeral
+  const { includeAreaResidents, areaResidentsName } = useEditorStore((s) => s.data.funeral)
 
   return (
     <div data-section="static:families" className="flex flex-col gap-3">
-      <CustomTextOverride
-        label="العائلات"
-        computedDefault={defaultFamiliesLine(data) || FAMILIES_LINE_PREFIX}
-        value={data.customTexts?.familiesLine}
-        onChange={(v) => updateCustomText("familiesLine", v)}
-      />
+      <CustomTextOverride textKey="familiesLine" label="العائلات" />
       <Checkbox
         label="إضافة «وعموم أهالي…» في آخر الأسماء"
         checked={includeAreaResidents ?? false}
@@ -361,7 +354,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
     >
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {/* على الهاتف تُفتح كل فئة في شاشة وحدها، فلا شيء تُرتَّب بينه. */}
+          {/* على الهاتف تُفتح كل فئة في شاشة وحدها، وترتيبها في شاشة «ترتيب الفئات». */}
           <button
             type="button"
             {...attributes}
@@ -460,27 +453,105 @@ export function GroupCard({ groupId }: { groupId: string }) {
   )
 }
 
-export function Step3Relatives() {
+/** ترتيب فئات القرابة — بالسحب على سطح المكتب، وبالسحب أو الأسهم في شاشة الهاتف. */
+function useGroupsOrder() {
   const data = useEditorStore((s) => s.data)
   const reorderRelativeGroups = useEditorStore((s) => s.reorderRelativeGroups)
-  const restoreAutoRelativesOrder = useEditorStore((s) => s.restoreAutoRelativesOrder)
-
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   // إعادة الترتيب تعمل دائماً على المصفوفة الكاملة (data.relatives) — لا على
   // النسخة المرئية وحدها — حتى لا تُفقَد فئات مخفيّة بخيار "عازب/ة" (تُستبدَل
   // relatives بالكامل في reorderRelativeGroups، فتمريرها مبتورة يحذفها فعلياً).
   // المعروض فعلياً (visibleGroups) نسخة مُصفّاة للعرض فقط.
-  const relatives = data.relatives
-  const visibleGroups = visibleRelativeGroups(data)
+  const { relatives } = data
+  const moveGroup = (id: unknown, toId: unknown) =>
+    reorderRelativeGroups(arrayMove(relatives, relatives.findIndex((g) => g.id === id), relatives.findIndex((g) => g.id === toId)))
 
-  const onGroupsDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e
-    if (!over || active.id === over.id) return
-    const oldIndex = relatives.findIndex((g) => g.id === active.id)
-    const newIndex = relatives.findIndex((g) => g.id === over.id)
-    reorderRelativeGroups(arrayMove(relatives, oldIndex, newIndex))
+  const onGroupsDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && active.id !== over.id) moveGroup(active.id, over.id)
   }
+
+  return { data, visibleGroups: visibleRelativeGroups(data), sensors, moveGroup, onGroupsDragEnd }
+}
+
+function RestoreOrderButton() {
+  const isManual = useEditorStore((s) => s.data.relativesOrderManual)
+  const restoreAutoRelativesOrder = useEditorStore((s) => s.restoreAutoRelativesOrder)
+  if (!isManual) return null
+  return (
+    <Button variant="outline" size="sm" onClick={restoreAutoRelativesOrder} className="self-start">
+      العودة إلى الترتيب التلقائي
+    </Button>
+  )
+}
+
+function GroupOrderRow({ group, label, names, onMoveUp, onMoveDown }: {
+  group: RelativeGroup
+  label: string
+  names: string
+  onMoveUp?: () => void
+  onMoveDown?: () => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: group.id })
+  const arrowClass = "flex size-10 shrink-0 items-center justify-center rounded-lg border border-black/20 text-black/70 active:bg-black/5 disabled:opacity-30"
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      className="flex items-center gap-1.5 rounded-lg border border-black/20 bg-white p-2"
+    >
+      <button type="button" {...attributes} {...listeners} aria-label={`سحب فئة ${label}`} className={cn("flex", DRAG_HANDLE_CLASS, "ms-0 h-10")}>
+        <GripVertical size={18} />
+      </button>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">{label}</span>
+        <span className="block truncate text-xs text-black/65">{names || "بلا أسماء، فلا تُطبع"}</span>
+      </span>
+      <button type="button" onClick={onMoveUp} disabled={!onMoveUp} aria-label={`رفع ${label}`} className={arrowClass}>
+        <ArrowUp size={17} />
+      </button>
+      <button type="button" onClick={onMoveDown} disabled={!onMoveDown} aria-label={`إنزال ${label}`} className={arrowClass}>
+        <ArrowDown size={17} />
+      </button>
+    </li>
+  )
+}
+
+/** ترتيب الفئات على الهاتف، حيث تُفتح كل فئة في شاشة وحدها فلا تُرتَّب بسحب بطاقاتها. */
+export function RelativeGroupsOrder() {
+  const { data, visibleGroups, sensors, moveGroup, onGroupsDragEnd } = useGroupsOrder()
+  const blocks = relativesBlocks(data)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-black/70">اسحب الفئة من مقبضها أو استعمل السهمين. تُطبع الفئات في النعوة بهذا الترتيب.</p>
+      <DndContext id="mobile-groups-order-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onGroupsDragEnd}>
+        <SortableContext items={visibleGroups.map((g) => g.id)} strategy={verticalListSortingStrategy}>
+          <ul aria-label="ترتيب الفئات" className="flex flex-col gap-2">
+            {visibleGroups.map((group, i) => {
+              const [previous, next] = [visibleGroups[i - 1], visibleGroups[i + 1]]
+              return (
+                <GroupOrderRow
+                  key={group.id}
+                  group={group}
+                  label={relativeCategoryLabel(group.categoryKey, data.deceased.gender, group.members, group.customLabel)}
+                  names={blocks.filter((block) => block.groupId === group.id).map((block) => block.text).join("، ")}
+                  onMoveUp={previous && (() => moveGroup(group.id, previous.id))}
+                  onMoveDown={next && (() => moveGroup(group.id, next.id))}
+                />
+              )
+            })}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      <RestoreOrderButton />
+    </div>
+  )
+}
+
+export function Step3Relatives() {
+  const { visibleGroups, sensors, onGroupsDragEnd } = useGroupsOrder()
 
   return (
     <div data-section="relatives" className="flex flex-col gap-3">
@@ -498,11 +569,7 @@ export function Step3Relatives() {
         </SortableContext>
       </DndContext>
 
-      {data.relativesOrderManual && (
-        <Button variant="outline" size="sm" onClick={restoreAutoRelativesOrder} className="self-start">
-          العودة إلى الترتيب التلقائي
-        </Button>
-      )}
+      <RestoreOrderButton />
 
       {/* اختيار فئة من اللائحة يضيفها فوراً — بلا زر منفصل — تسريعاً للعملية.
           إن لم يرغب المستخدم بما اختاره، يحذفه بسهولة عبر أيقونة السلة في بطاقة الفئة.

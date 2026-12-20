@@ -17,7 +17,7 @@
 
 import Link from "next/link"
 import { useEffect, useState, type ComponentType, type ReactNode } from "react"
-import { Check, ClipboardPaste, Pencil, SlidersHorizontal, UserPlus } from "lucide-react"
+import { ArrowUpDown, Check, ClipboardPaste, Pencil, SlidersHorizontal, UserPlus, ZoomIn } from "lucide-react"
 import type { LucideProps } from "lucide-react"
 import { EditableCanvas } from "@/components/canvas/EditableCanvas"
 import { ObituaryCanvas } from "@/components/canvas/ObituaryCanvas"
@@ -34,8 +34,9 @@ import { FitWarning } from "@/components/editor/FitWarning"
 import { PasteAppliedNotice, PasteObituaryFields } from "@/components/editor/PasteObituary"
 import { ProgressSummary } from "@/components/editor/ProgressSummary"
 import { revealSection, type EditTarget } from "@/components/editor/revealSection"
-import { AddRelativeCategoryField, GroupCard } from "@/components/editor/steps/Step3Relatives"
+import { AddRelativeCategoryField, GroupCard, RelativeGroupsOrder } from "@/components/editor/steps/Step3Relatives"
 import { BottomSheet } from "@/components/editor/mobile/BottomSheet"
+import { PreviewZoom } from "@/components/editor/mobile/PreviewZoom"
 import { SECTION_GROUPS, STATIC_SECTIONS, type SectionGroupId } from "@/components/editor/mobile/sectionRegistry"
 
 const CHIP_CLASS =
@@ -45,8 +46,10 @@ const CHIP_CLASS =
  * "علامة على الزر الأول" صراحة). ليس له أي أثر وظيفي، مجرّد إرشاد بصري. */
 const FIRST_STEP_NAV_ID = "static:identity"
 
-/** شاشة لصق نص كامل — خارج تسلسل التالي/السابق لأنها أداة لا قسم من النعوة. */
+// شاشتان خارج تسلسل التالي/السابق، لأنهما أداتان لا قسمان من النعوة.
 const PASTE_SCREEN_ID = "paste"
+const ORDER_SCREEN_ID = "order-relatives"
+const isToolScreen = (id: string | null) => id === PASTE_SCREEN_ID || id === ORDER_SCREEN_ID
 
 export function MobileEditorView() {
   const data = useEditorStore((s) => s.data)
@@ -66,6 +69,7 @@ export function MobileEditorView() {
   const [lastVisitedId, setLastVisitedId] = useState<string | null>(null)
 
   const [pasteApplied, setPasteApplied] = useState(false)
+  const [zoomed, setZoomed] = useState(false)
   // كائن جديد مع كل طلب، فيعمل الوميض أيضاً عند النقر على السطر نفسه مرتين.
   const [revealTarget, setRevealTarget] = useState<EditTarget | null>(null)
   const missingCount = missingEssentials(data).length
@@ -131,7 +135,7 @@ export function MobileEditorView() {
     ...staticFor("template").map((s) => `static:${s.id}`),
   ]
   // القسم المفتوح قد يختفي: حُذفت فئته، أو ألغاها التراجع أو تغيّر جنس الفقيد. عندها تظهر القائمة.
-  const activeId = requestedId === PASTE_SCREEN_ID || (requestedId && orderedIds.includes(requestedId)) ? requestedId : null
+  const activeId = isToolScreen(requestedId) || (requestedId && orderedIds.includes(requestedId)) ? requestedId : null
   const activeIndex = activeId ? orderedIds.indexOf(activeId) : -1
   const prevId = activeIndex > 0 ? orderedIds[activeIndex - 1] : null
   const nextId = activeIndex >= 0 && activeIndex < orderedIds.length - 1 ? orderedIds[activeIndex + 1] : null
@@ -202,6 +206,16 @@ export function MobileEditorView() {
                 {/* "العائلات" — قسم ثابت (لا فئة قرابة قابلة للحذف) يظهر دائماً هنا. */}
                 {staticFor("relatives").map((s) => renderChip(`static:${s.id}`, s.icon, s.title))}
               </div>
+              {relatives.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveId(ORDER_SCREEN_ID)}
+                  className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-black/20 px-3 text-sm font-medium active:bg-black/5"
+                >
+                  <ArrowUpDown size={16} className="text-accent" />
+                  ترتيب الفئات
+                </button>
+              )}
             </div>
           )
         }
@@ -233,6 +247,10 @@ export function MobileEditorView() {
         }}
       />
     )
+    onBack = backToMenu
+  } else if (activeId === ORDER_SCREEN_ID) {
+    sheetTitle = "ترتيب الفئات"
+    sheetBody = <RelativeGroupsOrder />
     onBack = backToMenu
   } else if (activeId === "add-relative") {
     sheetTitle = "إضافة فئة قرابة"
@@ -266,7 +284,7 @@ export function MobileEditorView() {
   // تالٍ ليس هناك داعٍ لزر "التالي" المعطَّل دائماً؛ نستبدله بزر "إنهاء البناء"
   // يُغلق البوتوم-شيت مباشرة ليكشف المعاينة النهائية الكاملة، بطلب صريح.
   const sheetFooter =
-    activeId !== null && activeId !== PASTE_SCREEN_ID ? (
+    activeId !== null && !isToolScreen(activeId) ? (
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -313,7 +331,14 @@ export function MobileEditorView() {
           </ResponsiveCanvasFrame>
         </EditableCanvas>
       </div>
-      <p className="-mt-1 text-center text-xs text-black/65">اضغط على أي سطر في المعاينة لتعديله</p>
+      <div className="-mt-1 flex items-center justify-between gap-2">
+        <p className="text-xs text-black/65">اضغط على أي سطر في المعاينة لتعديله</p>
+        <Button variant="outline" size="sm" onClick={() => setZoomed(true)} className="h-10 shrink-0 gap-1.5 px-3 text-xs">
+          <ZoomIn size={16} />
+          تكبير المعاينة
+        </Button>
+      </div>
+      {zoomed && <PreviewZoom onEdit={openTarget} onClose={() => setZoomed(false)} />}
 
       <FitWarning />
       <ExportActions
@@ -333,7 +358,7 @@ export function MobileEditorView() {
           </Button>
         }
       />
-      <ExtraExportActions />
+      <ExtraExportActions onEdit={openTarget} />
       <p className="text-xs leading-relaxed text-black/65">
         عند التصدير تُحفظ نسخة من النعوة في أرشيف الموقع (<Link href="/privacy" prefetch={false} className="underline">التفاصيل</Link>).
       </p>
