@@ -1,5 +1,6 @@
 // الكتل الدلالية المشتركة بين كل القوالب — القالب يبدّل الطبقة البصرية فقط
 // (توكنات + إطار)، بينما يبقى ترتيب المحتوى ومصدره واحداً هنا.
+// data-edit/data-edit-field تربط كل سطر بقسمه وحقله في المحرر (راجع EditableCanvas.tsx)، وهي خاملة خارجه.
 
 import { Fragment, type CSSProperties } from "react"
 import { Calligraphy } from "@/components/canvas/Calligraphy"
@@ -12,9 +13,10 @@ import { A4_HEIGHT_PX } from "@/lib/obituary/pageSize"
 import { DEFAULT_PHOTO_CROP, PHOTO_FRAME_HEIGHT_PX, PHOTO_FRAME_WIDTH_PX, photoCropTransform } from "@/lib/obituary/photoCrop"
 import {
   birthInfoLine, burialLine, closingDua, condolenceLines, deceasedNameLine, familiesLine, funeralSentence, funeralSentenceCore,
-  identityLine, marhoomWord, mourningLine,
+  identityParts, marhoomWord, mourningLine,
   prayerLocationLine, printFooterText, processionLine, relativesBlocks, type RenderedRelativeGroup,
 } from "@/lib/obituary/render"
+import type { RelativesDensity } from "@/components/canvas/useAutoFit"
 import { useEditorStore } from "@/store/editorStore"
 import type { RelativeTextPart } from "@/lib/obituary/grammar"
 import type { ObituaryData, PhotoCrop } from "@/lib/obituary/types"
@@ -22,6 +24,8 @@ import type { TemplateDefinition } from "@/lib/templates/types"
 
 /** هوامش الصفحة تتبع الخط عند التصغير، لكن لا تكبر معه — وإلا ضاعت مساحة التوسيع التلقائي. */
 const PAGE_PADDING = "min(3.5em, 56px)"
+/** أقل من بقية الهوامش بطلب صريح، وبقيمة ثابتة: أعلى زخرفة سفلية في إطارات القوالب على بعد ٤٧px من الحافة (نجمة «الصحيفة»). */
+const PAGE_PADDING_BOTTOM = "50px"
 
 const FUNERAL_BOX_BORDER = "#4b5563"
 /** تساوي #FAFAFA على الورق الأبيض، وشفافيتها تُبقيها خفيفة على القوالب العاجية. */
@@ -53,29 +57,8 @@ function relativeLabelTargetLen(labels: string[]): number {
   return Math.max(RELATIVE_LABEL_MIN_TARGET_LEN, longest + RELATIVE_LABEL_EXTRA_PAD)
 }
 
-/**
- * كثافة عرض كتلة الأقارب (قوالب "centered-wrap" فقط — لا تمسّ "justified-lines"
- * الخاصة بطرابلس وشمال لبنان إطلاقاً) — ثلاث درجات تتبع مباشرة درجة تصغير
- * auto-fit نفسها (useAutoFit.ts)، بطلب صريح: صفحة فارغة (scale=1، بلا أي تصغير)
- * تعرض كل فئة قرابة بسطر مستقل مع فراغ واضح بينها؛ بمجرد أن يبدأ الخط بالتصغير
- * فعلياً (دليل مباشر على أن الصفحة بدأت تمتلئ)، تُدمج الفئات اثنتين اثنتين في كل
- * سطر؛ وعند تصغير أشدّ (الخط بلغ حدّه المفضّل ١٢px تقريباً أو تجاوزه) يضمّ السطر
- * أكبر عدد ممكن من الفئات القصيرة (packRelativeRows) — الدمج بلا حدّ كان السلوك
- * الوحيد سابقاً بصرف النظر عن الكثافة الفعلية، فيبدو النص "معجوقاً" على صفحة
- * لم تكن ممتلئة أصلاً.
- * ملاحظة: التدرّج يُشتقّ من scale النهائي بعد استقرار useAutoFit فقط (لا يُعاد
- * قياسه من جديد بالتخطيط الأكثف الناتج) — كسبٌ عملي بسيط بدل بحث ثنائي إضافي
- * يختبر كل تخطيط على حدة؛ النتيجة الأسوأ الممكنة "أكثر تحفّظاً مما يلزم بقليل"،
- * لا صفحة فائضة أو مكسورة.
- */
-function relativesDensityMode(scale: number): "stacked" | "paired" | "flowing" {
-  if (scale >= 0.95) return "stacked"
-  if (scale >= 0.85) return "paired"
-  return "flowing"
-}
-
 /** أقصى عدد فئات وحروف في السطر الواحد لكل كثافة — الفئة الأطول من ذلك تأخذ سطرها وحدها. */
-const RELATIVES_ROW_LIMITS = {
+const RELATIVES_ROW_LIMITS: Record<RelativesDensity, { groups: number; chars: number }> = {
   stacked: { groups: 1, chars: 0 },
   paired: { groups: 2, chars: 90 },
   flowing: { groups: Infinity, chars: 120 },
@@ -102,10 +85,6 @@ function packRelativeRows(groups: RenderedRelativeGroup[], limits: { groups: num
 /** Chrome يوقف balance بعد ستة أسطر؛ pretty يمنع الكلمة اليتيمة في القوائم الأطول. */
 const BALANCE_MAX_CHARS = 450
 
-function Divider({ tokens, divider, size = "0.9em" }: { tokens: TemplateDefinition["tokens"]; divider: string; size?: string }) {
-  return <div style={{ color: tokens.accent, fontSize: size }}>{divider}</div>
-}
-
 function RelativeNames({ parts, nameStyle }: { parts: RelativeTextPart[]; nameStyle: CSSProperties }) {
   return <>{parts.map((part, i) => (part.isName ? <span key={i} style={nameStyle}>{part.text}</span> : part.text))}</>
 }
@@ -117,17 +96,17 @@ function RelativeNames({ parts, nameStyle }: { parts: RelativeTextPart[]; nameSt
  * بالضبط (عبر lib/obituary/photoCrop.ts المشترك) فتطابق المعاينة النتيجة النهائية.
  */
 function DeceasedPhoto({
-  photoDataUrl, crop, photoScale, style,
+  photoDataUrl, crop, sizeScale, style,
 }: {
   photoDataUrl: string
   crop: PhotoCrop
-  photoScale: number
+  sizeScale: number
   style?: CSSProperties
 }) {
-  const frameWidthPx = PHOTO_FRAME_WIDTH_PX * photoScale
-  const frameHeightPx = PHOTO_FRAME_HEIGHT_PX * photoScale
+  // ‎--fit-photo من useAutoFit: الصورة تصغر مع النص عند الكثافة، حتى ٦٠٪ من حجمها.
+  const sized = (px: number) => `calc(${px * sizeScale}px * var(--fit-photo, 1))`
   return (
-    <div style={{ position: "relative", overflow: "hidden", width: frameWidthPx, height: frameHeightPx, ...style }}>
+    <div data-edit="static:photo" style={{ position: "relative", overflow: "hidden", width: sized(PHOTO_FRAME_WIDTH_PX), height: sized(PHOTO_FRAME_HEIGHT_PX), ...style }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- صورة بيانات المستخدم (data URL) محلياً فقط */}
       <img
         src={photoDataUrl}
@@ -139,7 +118,7 @@ function DeceasedPhoto({
           width: "100%",
           height: "100%",
           objectFit: "cover",
-          transform: photoCropTransform(crop, frameWidthPx, frameHeightPx),
+          transform: photoCropTransform(crop),
         }}
       />
     </div>
@@ -147,12 +126,12 @@ function DeceasedPhoto({
 }
 
 export function ObituaryContent({
-  data, template, scale, nameHeadingLevel = "h1", ignoreFontPreview = false,
+  data, template, density, nameHeadingLevel = "h1", ignoreFontPreview = false,
 }: {
   data: ObituaryData
   template: TemplateDefinition
-  /** حجم auto-fit الحالي (0.625-1.5 — الخط يفضّل عدم النزول تحت ١٢px، ولا ينزل تحت ١٠px إطلاقاً حتى كملاذ أخير، ويكبر حتى ٢٤px في النعوة القصيرة) — تستهلكه صورة الفقيد لتتقلّص بحد أدنى ٦٠٪. */
-  scale: number
+  /** توزيع فئات القرابة على الأسطر، يختاره useAutoFit بحسب امتلاء الصفحة. */
+  density: RelativesDensity
   /**
    * وسم اسم الفقيد الدلالي — "h1" افتراضياً (صحيح داخل /create حيث اسم الفقيد
    * هو فعلاً العنوان الرئيسي الوحيد لتلك الصفحة). مرِّر "div" حين يُستهلَك هذا
@@ -180,18 +159,11 @@ export function ObituaryContent({
    * المرسومة يدوياً (نفس سبب liveTextFontSizeEm الخاص بآية "نفس مطمئنة"). */
   const CUSTOM_TOP_TEXT_FONT_SIZE_EM = 2
   const innaLillahVerse = QURAN_VERSES.find((v) => v.id === "inna-lillah")
-  const identity = identityLine(deceased, data.format)
+  const identity = identityParts(deceased, data.format)
   const birthInfo = birthInfoLine(data)
   const relatives = relativesBlocks(data)
   const procession = processionLine(data)
   const footerText = printFooterText(data, showPrintFooter)
-
-  // الصورة تتقلّص مع النص عند كثافة الأقارب، لكن بحد أدنى ٦٠٪ (لا حتى أدنى مقياس
-  // auto-fit الكامل) — طُلب صراحةً أن تبقى الصورة قريبة من حجمها الطبيعي، مع سماح
-  // بتقليص إضافي بسيط (كان ٧٠٪) كأحد أدوات التكثيف عند البيانات الكثيفة جداً.
-  // لا تكبر مع التوسيع التلقائي (حدّ أعلى ١): حجمها يتحكّم به المستخدم، وربطه بالتوسيع
-  // يجعل ارتفاع الصفحة دالة في المقياس نفسه الذي نحسبه منه.
-  const photoScale = Math.min(Math.max(scale, 0.6), 1)
 
   const relativeNameStyle: CSSProperties = data.relativeNameStyle?.underline
     ? { textDecoration: "underline", textUnderlineOffset: "0.25em" }
@@ -218,6 +190,10 @@ export function ObituaryContent({
   const bodyFontFamily = previewBodyFontFamily || data.bodyFontFamily || tokens.bodyFont
 
   const condolences = condolenceLines(data)
+  const condolenceField = (line: string) =>
+    line === funeral.condolencesGeneral ? "condolencesGeneral" : line.startsWith("للنساء:") ? "condolencesWomen" : "condolencesMen"
+  // نعوة بلا اسم: لا سطر للاسم يُنقر عليه، فعبارة الترحّم فوق مكانه تفتح حقله.
+  const marhoomEdit = deceased.name.trim() ? { "data-edit": "static:marhoom" } : { "data-edit": "static:identity", "data-edit-field": "name" }
   // الحدّ الرمادي الغامق يختفي على الخلفية السوداء لليلي الفخم، فيأخذ لون النص الثانوي.
   const funeralBoxBorder = template.calligraphyInvert ? tokens.muted : FUNERAL_BOX_BORDER
 
@@ -243,7 +219,7 @@ export function ObituaryContent({
         // أسفل الصفحة بـmarginTop:auto فلا تستفيد من ضغطه بقدر ما يخسر شكل الصفحة.
         paddingInline: PAGE_PADDING,
         paddingTop: `calc(${PAGE_PADDING} * var(--fit-tightness, 1))`,
-        paddingBottom: PAGE_PADDING,
+        paddingBottom: PAGE_PADDING_BOTTOM,
         gap: "calc(0.75em * var(--fit-tightness, 1) * var(--fit-spread, 1))",
       }}
     >
@@ -255,6 +231,7 @@ export function ObituaryContent({
           widthPx={BASMALA_WIDTH_PX * (deceased.basmalaScale ?? 1)}
           className="mx-auto"
           invert={template.calligraphyInvert}
+          editId="static:quran"
         />
       )}
 
@@ -267,13 +244,13 @@ export function ObituaryContent({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "0.75em" }}>
             <div style={{ flex: "1 1 auto", textAlign: "right" }}>
               {funeral.institutionHeader && (
-                <p style={{ margin: 0, fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
+                <p data-edit="static:institution" data-edit-field="institutionHeader" style={{ margin: 0, fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
                   {funeral.institutionHeader}
                 </p>
               )}
             </div>
             {hasTopVerseContent && (
-              <div style={{ flex: "0 0 auto" }}>
+              <div data-edit="static:quran" style={{ flex: "0 0 auto" }}>
                 <Calligraphy
                   id={verse?.id ?? "custom"}
                   handmadeFile={verse?.handmadeFile}
@@ -299,7 +276,7 @@ export function ObituaryContent({
           {/* حجمها قابل للتحكم اليدوي عبر quranVerseScale. الهامش الرأسي حولها من
               أكبر فراغات أعلى الصفحة، فيُضيَّق أيضاً مع --fit-tightness. */}
           {hasTopVerseContent && (
-            <div style={{ marginBlock: `calc(${nameLayout === "calligraphy-dominant" ? "0.4em" : "0.2em"} * var(--fit-tightness, 1))` }}>
+            <div data-edit="static:quran" style={{ marginBlock: `calc(${nameLayout === "calligraphy-dominant" ? "0.4em" : "0.2em"} * var(--fit-tightness, 1))` }}>
               <Calligraphy
                 id={verse?.id ?? "custom"}
                 handmadeFile={verse?.handmadeFile}
@@ -327,7 +304,7 @@ export function ObituaryContent({
               النص (1.15em) بطلب صريح، وخط عريض افتراضياً (institutionHeaderBold ??
               true) قابل للإلغاء من (٢. الجنازة والتعزية). */}
           {funeral.institutionHeader && (
-            <p style={{ fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
+            <p data-edit="static:institution" data-edit-field="institutionHeader" style={{ fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
               {funeral.institutionHeader}
             </p>
           )}
@@ -358,9 +335,11 @@ export function ObituaryContent({
               gap: "calc(0.75em * var(--fit-tightness, 1) * var(--fit-spread, 1))",
             }}
           >
-            <p style={{ margin: 0, fontSize: "1.05em", lineHeight: "calc(1.6 * var(--fit-tightness, 1))" }}>{mourningLine(data)}</p>
-            {marhoomText && <p style={{ margin: 0, fontSize: `${marhoomFontSizeEm}em`, fontWeight: 700 }}>{marhoomText}</p>}
+            <p data-edit="static:custom-texts" data-edit-field="mourningLine" style={{ margin: 0, fontSize: "1.05em", lineHeight: "calc(1.6 * var(--fit-tightness, 1))" }}>{mourningLine(data)}</p>
+            {marhoomText && <p {...marhoomEdit} style={{ margin: 0, fontSize: `${marhoomFontSizeEm}em`, fontWeight: 700 }}>{marhoomText}</p>}
             <NameTag
+              data-edit="static:identity"
+              data-edit-field="name"
               style={{
                 fontFamily: nameFontFamily,
                 fontSize: `${nameSizeEm}em`,
@@ -378,17 +357,17 @@ export function ObituaryContent({
           <DeceasedPhoto
             photoDataUrl={deceased.photoDataUrl}
             crop={deceased.photoCrop ?? DEFAULT_PHOTO_CROP}
-            photoScale={photoScale * (deceased.photoSizeScale ?? 1)}
+            sizeScale={deceased.photoSizeScale ?? 1}
             style={{ flex: "0 0 auto" }}
           />
         </div>
       ) : (
         <>
           {/* ٤. جملة النعي + سطر الترحّم — سطر واحد مدمج، قابل للتخصيص عبر "نصوص مخصّصة" */}
-          <p style={{ fontSize: "1.05em", lineHeight: "calc(1.6 * var(--fit-tightness, 1))" }}>{mourningLine(data)}</p>
+          <p data-edit="static:custom-texts" data-edit-field="mourningLine" style={{ fontSize: "1.05em", lineHeight: "calc(1.6 * var(--fit-tightness, 1))" }}>{mourningLine(data)}</p>
 
           {/* ٥. عبارة الترحّم — سطر مستقل تماماً، غير مشمول بالدمج أعلاه */}
-          {marhoomText && <p style={{ fontSize: `${marhoomFontSizeEm}em`, fontWeight: 700 }}>{marhoomText}</p>}
+          {marhoomText && <p {...marhoomEdit} style={{ fontSize: `${marhoomFontSizeEm}em`, fontWeight: 700 }}>{marhoomText}</p>}
 
           {/* صورة الفقيد — فوق الاسم، إطار ثابت ٧×١٠سم (object-fit:cover + تحكّم المستخدم
               بالتكبير/التحريك عبر photoCrop)، يتقلّص بحد أقصى ٣٠٪ فقط مع كثافة النص */}
@@ -396,13 +375,15 @@ export function ObituaryContent({
             <DeceasedPhoto
               photoDataUrl={deceased.photoDataUrl}
               crop={deceased.photoCrop ?? DEFAULT_PHOTO_CROP}
-              photoScale={photoScale * (deceased.photoSizeScale ?? 1)}
+              sizeScale={deceased.photoSizeScale ?? 1}
               style={{ marginInline: "auto" }}
             />
           )}
 
           {/* ٦. اسم الفقيد — أكبر عنصر وأوضحه في الصفحة، بخط/حجم قابلين للتخصيص من الإعدادات */}
           <NameTag
+            data-edit="static:identity"
+            data-edit-field="name"
             style={{
               fontFamily: nameFontFamily,
               fontSize: `${nameSizeEm}em`,
@@ -420,15 +401,19 @@ export function ObituaryContent({
       )}
 
       {/* ٧. سطر الهوية + معلومات الميلاد */}
-      {identity && <p style={{ fontSize: "1.05em" }}>{identity}</p>}
-      {birthInfo && <p style={{ fontSize: "0.9em", color: tokens.muted }}>{birthInfo}</p>}
-
-      {divider && <Divider tokens={tokens} divider={divider} />}
+      {(identity.spouse || identity.deathInfo) && (
+        <p style={{ fontSize: "1.05em" }}>
+          {identity.spouse && <span data-edit="static:spouse" data-edit-field="spouseName">{identity.spouse}</span>}
+          {identity.spouse && identity.deathInfo && "، "}
+          {identity.deathInfo && <span data-edit="static:death-date" data-edit-field="deathDate">{identity.deathInfo}</span>}
+        </p>
+      )}
+      {birthInfo && <p data-edit="static:birth-info" style={{ fontSize: "0.9em", color: tokens.muted }}>{birthInfo}</p>}
 
       {/* ٨. كتلة الأقارب. طرابلس وشمال لبنان (justified-lines): سلوك ثابت بصرف
           النظر عن الكثافة — كل فئة سطر مستقل (أسلوب تنضيد صحف تقليدي مقصود).
-          بقية القوالب (centered-wrap): كثافة العرض تتدرّج مع scale فعلياً — راجع
-          relativesDensityMode أعلاه. */}
+          بقية القوالب (centered-wrap): كثافة العرض يختارها useAutoFit بحسب امتلاء الصفحة.
+          لا فاصل زخرفي قبل الكتلة ولا بعدها، بطلب صريح. */}
       {relatives.length > 0 && relativesLayout === "justified-lines" ? (
         // طرابلس وشمال لبنان — كل فئة سطر مستقل بعرض الصفحة كاملاً، بلا توسيط،
         // بتسمية مطوَّلة بحرف التطويل قبل النقطتين (راجع stretchRelativeLabel أعلاه)
@@ -440,6 +425,7 @@ export function ObituaryContent({
             return relatives.map((g) => (
               <p
                 key={g.id}
+                data-edit={`relative:${g.groupId}`}
                 style={{ margin: 0, textAlign: "justify", textAlignLast: "justify", textWrap: "wrap" }}
               >
                 <span style={{ fontWeight: 700 }}>{stretchRelativeLabel(g.label, targetLen)}</span>
@@ -452,8 +438,7 @@ export function ObituaryContent({
       ) : (
         relatives.length > 0 &&
         (() => {
-          const mode = relativesDensityMode(scale)
-          const gap = { stacked: "0.5em * var(--fit-spread, 1)", paired: "0.3em * var(--fit-tightness, 1)", flowing: "0.2em * var(--fit-tightness, 1)" }[mode]
+          const gap = { stacked: "0.5em * var(--fit-spread, 1)", paired: "0.3em * var(--fit-tightness, 1)", flowing: "0.2em * var(--fit-tightness, 1)" }[density]
           return (
             <div
               style={{
@@ -465,7 +450,7 @@ export function ObituaryContent({
                 gap: `calc(${gap})`,
               }}
             >
-              {packRelativeRows(relatives, RELATIVES_ROW_LIMITS[mode]).map((row) => (
+              {packRelativeRows(relatives, RELATIVES_ROW_LIMITS[density]).map((row) => (
                 <p
                   key={row[0].id}
                   style={{ margin: 0, textWrap: row[0].text.length > BALANCE_MAX_CHARS ? "pretty" : "balance" }}
@@ -475,8 +460,10 @@ export function ObituaryContent({
                       {/* فاصل بصري واضح بين الفئات — الفاصلة العادية كانت تختلط بفواصل الأسماء. */}
                       {i > 0 && <span style={{ fontWeight: 700, marginInline: "0.35em" }}> • </span>}
                       {/* مسافة غير قابلة للكسر: التسمية لا تبقى وحدها في آخر السطر. */}
-                      <span style={{ fontWeight: 700 }}>{`${g.label}:\u00a0`}</span>
-                      <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
+                      <span data-edit={`relative:${g.groupId}`}>
+                        <span style={{ fontWeight: 700 }}>{`${g.label}:\u00a0`}</span>
+                        <RelativeNames parts={g.parts} nameStyle={relativeNameStyle} />
+                      </span>
                     </Fragment>
                   ))}
                 </p>
@@ -485,8 +472,6 @@ export function ObituaryContent({
           )
         })()
       )}
-
-      {divider && <Divider tokens={tokens} divider={divider} />}
 
       {/*
         ٩+١٠. التشييع والصلاة والدفن والتعزية معاً — إطار (stroke) مربع اختياري
@@ -503,24 +488,24 @@ export function ObituaryContent({
                 جملة الصلاة، بدل دمجه داخلها — راجع funeralSentenceCore/prayerLocationLine
                 في render.ts (funeralSentence نفسها بلا تغيير، تبقى لبقية القوالب). */}
             <div style={{ fontSize: "1em", fontWeight: funeralBoxWeight, lineHeight: "calc(1.7 * var(--fit-tightness, 1))" }}>
-              {procession && <p>{procession}</p>}
+              {procession && <p data-edit="static:institution" data-edit-field="processionFrom">{procession}</p>}
               {emphasizePrayerLocation ? (
                 <>
-                  <p>{funeralSentenceCore(data)}</p>
+                  <p data-edit="static:prayer-burial" data-edit-field="prayerLocation">{funeralSentenceCore(data)}</p>
                   {prayerLocationLine(data) && (
-                    <p style={{ fontSize: "1.3em", fontWeight: 700, margin: "0.2em 0" }}>{prayerLocationLine(data)}</p>
+                    <p data-edit="static:prayer-burial" data-edit-field="prayerLocation" style={{ fontSize: "1.3em", fontWeight: 700, margin: "0.2em 0" }}>{prayerLocationLine(data)}</p>
                   )}
-                  {burialLine(data) && <p style={{ fontSize: "0.85em", color: tokens.muted }}>{burialLine(data)}</p>}
+                  {burialLine(data) && <p data-edit="static:prayer-burial" data-edit-field="burialLocation" style={{ fontSize: "0.85em", color: tokens.muted }}>{burialLine(data)}</p>}
                 </>
               ) : (
-                <p>{funeralSentence(data)}</p>
+                <p data-edit="static:prayer-burial" data-edit-field="prayerLocation">{funeralSentence(data)}</p>
               )}
             </div>
 
             {/* ١٠. التعزية */}
             {condolences.length > 0 && (
               <div style={{ fontSize: "0.95em", fontWeight: funeralBoxWeight, color: tokens.muted, lineHeight: "calc(1.7 * var(--fit-tightness, 1))" }}>
-                {condolences.map((line, i) => <p key={i}>{line}</p>)}
+                {condolences.map((line, i) => <p key={i} data-edit="static:condolences" data-edit-field={condolenceField(line)}>{line}</p>)}
               </div>
             )}
           </>
@@ -535,21 +520,22 @@ export function ObituaryContent({
         )
       })()}
 
-      {funeral.extraNotes && <p style={{ fontSize: "0.9em", color: tokens.muted }}>{funeral.extraNotes}</p>}
+      {funeral.extraNotes && <p data-edit="static:condolences" data-edit-field="extraNotes" style={{ fontSize: "0.9em", color: tokens.muted }}>{funeral.extraNotes}</p>}
 
       {/*
         الفقرات الثلاث الأخيرة ثابتة أسفل الصفحة دائماً (خاتمة الدعاء، إنّا لله وإنّا
         إليه راجعون، سطر العائلات) — margin-top:auto يدفعها للأسفل عند وجود فراغ
         (نعوة قصيرة النص)، بفضل minHeight الثابت على الجذر أعلاه. لا تُغيَّر إلى flex-grow
         على عنصر آخر — هذا يكسر حساب auto-fit (راجع useAutoFit.ts).
+        متقاربة الأسطر دائماً ولا تأخذ من --fit-spread، بطلب صريح: الفراغ لنصوص الأعلى.
       */}
-      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "calc(0.75em * var(--fit-spread, 1))" }}>
+      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "0.25em", lineHeight: 1.35 }}>
         {funeral.extraDividerLine && (
           <div style={{ borderTop: `1px solid ${tokens.muted}`, opacity: 0.8, marginBlock: "0.3em" }} />
         )}
 
         {/* ١١. خاتمة الدعاء */}
-        <p style={{ fontSize: "1.05em", fontWeight: 600, margin: 0 }}>{closingDua(data)}</p>
+        <p data-edit="static:custom-texts" data-edit-field="closingDua" style={{ fontSize: "1.05em", fontWeight: 600, margin: 0 }}>{closingDua(data)}</p>
 
         {/*
           ١٢. إنّا لله وإنّا إليه راجعون — نفس ملف SVG اليدوي المستعمل أعلى الصفحة
@@ -566,17 +552,18 @@ export function ObituaryContent({
             className="mx-auto"
             style={{ transform: `scaleX(${INNA_LILLAH_FOOTER_SCALE_X})` }}
             invert={template.calligraphyInvert}
+            editId="static:quran"
           />
         )}
 
         {/* ١٣. سطر العائلات — familiesLineScope="parents-only" (طرابلس وشمال لبنان
             حصراً): عائلة الأب وعائلة الأم فقط، لا كل عائلات الأقارب والأصهار. */}
-        <p style={{ fontSize: "1.1em", fontWeight: 700, margin: 0 }}>{familiesLine(data, familiesLineScope)}</p>
+        <p data-edit="static:families" style={{ fontSize: "1.1em", fontWeight: 700, margin: 0 }}>{familiesLine(data, familiesLineScope)}</p>
 
         {/* ١٤. فوتر المطبعة — قابل للتفعيل والتحرير من المحرر. سطر واحد دائماً بنسبة
             ٨٠٪ من عرض الصفحة: يكبَّر النص القصير ويصغَّر الطويل (FitOneLine). */}
         {footerText && (
-          <div style={{ paddingTop: "0.6em", borderTop: `1px solid ${tokens.ink}`, color: tokens.muted }}>
+          <div data-edit="static:custom-texts" data-edit-field="printFooterText" style={{ marginTop: "0.15em", paddingTop: "0.2em", borderTop: `1px solid ${tokens.ink}`, color: tokens.muted }}>
             <FitOneLine text={footerText} />
           </div>
         )}

@@ -17,6 +17,7 @@ export function BottomSheet({
   onClose,
   title,
   onBack,
+  screenId,
   children,
   footer,
 }: {
@@ -25,6 +26,9 @@ export function BottomSheet({
   title: string
   /** إن مُرِّرت، يظهر سهم رجوع بدل ترك اللوحة على القائمة الرئيسية فقط. */
   onBack?: () => void
+  /** معرّف الشاشة المعروضة — تغيّره يعيد التمرير إلى أعلاها، وإلا ورثت الشاشة الجديدة
+   * موضع السابقة وبدأت من منتصفها. */
+  screenId: string | null
   children: ReactNode
   /** شريط سفلي ثابت (لا يتمرّر مع المحتوى) — يُستعمل لأزرار "السابق/التالي"
    * للتنقّل المباشر بين الأقسام بلا رجوع للقائمة الرئيسية في كل مرة. */
@@ -107,6 +111,10 @@ export function BottomSheet({
 
   const bodyRef = useRef<HTMLDivElement>(null)
   const visibleHeight = visibleArea?.height
+
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [screenId])
 
   /** يضع الحقل المركَّز وسط منطقة التمرير داخل اللوحة. */
   const centerFocusedField = () => {
@@ -211,6 +219,7 @@ export function BottomSheet({
         </div>
         <div
           ref={bodyRef}
+          data-sheet-body
           onFocus={() => {
             if (visibleArea) requestAnimationFrame(centerFocusedField)
           }}

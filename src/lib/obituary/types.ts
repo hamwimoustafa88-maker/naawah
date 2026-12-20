@@ -266,6 +266,8 @@ export interface ObituaryData {
   deceased: DeceasedInfo
   funeral: FuneralInfo
   relatives: RelativeGroup[]
+  /** رتّب المستخدم الفئات بنفسه بالسحب، فلا يُعاد ترتيبها تلقائياً (راجع withAutoRelativesOrder). */
+  relativesOrderManual?: boolean
   format: FormatPrefs
   templateId: string
   /** تخصيص حرّ لأي من CustomTextKey — إن غاب المفتاح يُستعمل النص المحسوب افتراضياً. */

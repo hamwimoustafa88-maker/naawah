@@ -56,9 +56,10 @@ export function reclampPhotoCrop(crop: PhotoCrop): PhotoCrop {
   }
 }
 
-/** سلسلة CSS transform الكاملة — تُطبَّق على <img> بحجم ١٠٠٪×١٠٠٪ من إطار بأبعاد frameWidthPx×frameHeightPx. */
-export function photoCropTransform(crop: PhotoCrop, frameWidthPx: number, frameHeightPx: number): string {
-  const x = crop.offsetXFrac * frameWidthPx
-  const y = crop.offsetYFrac * frameHeightPx
-  return `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${crop.zoom})`
+/**
+ * سلسلة CSS transform الكاملة لـ<img> بحجم ١٠٠٪×١٠٠٪ من الإطار. بالنسب المئوية لا
+ * بالبكسل: حجم الإطار في النعوة يتبع متغيّر CSS ‏(--fit-photo) لا تعرفه هذه الدالة.
+ */
+export function photoCropTransform(crop: PhotoCrop): string {
+  return `translate(${(crop.offsetXFrac - 0.5) * 100}%, ${(crop.offsetYFrac - 0.5) * 100}%) scale(${crop.zoom})`
 }

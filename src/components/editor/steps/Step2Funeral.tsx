@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
-import { todayISO } from "@/lib/obituary/defaults"
+import { CONDOLENCE_TIME_OPTIONS, todayISO } from "@/lib/obituary/defaults"
 import { formatDays, formatDualDate } from "@/lib/obituary/hijri"
 import {
   condolenceDates, defaultClosingDua, defaultCondolencesGeneral, defaultMourningLine, defaultPrintFooterText,
@@ -35,8 +35,8 @@ export function InstitutionFields() {
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
 
   return (
-    <div className="flex flex-col gap-4">
-      <FieldGroup label="الجهة الناعية (اختياري)" hint="مثال: تنعي وزارة التربية…">
+    <div data-section="static:institution" className="flex flex-col gap-4">
+      <FieldGroup field="institutionHeader" label="الجهة الناعية (اختياري)" hint="مثال: تنعي وزارة التربية…">
         <Input value={funeral.institutionHeader ?? ""} onChange={(e) => updateFuneral({ institutionHeader: e.target.value })} />
         <Checkbox
           className="mt-2"
@@ -46,7 +46,7 @@ export function InstitutionFields() {
         />
       </FieldGroup>
 
-      <FieldGroup label="من أين سيُشيَّع الجثمان" hint="يُضاف تلقائياً في المقدمة: «سيُشيَّع الجثمان من …»">
+      <FieldGroup field="processionFrom" label="من أين سيُشيَّع الجثمان" hint="يُضاف تلقائياً في المقدمة: «سيُشيَّع الجثمان من …»">
         <Input
           value={funeral.processionFrom ?? ""}
           onFocus={() => {
@@ -86,8 +86,8 @@ export function PrayerBurialFields() {
   const [showMore, setShowMore] = useState(true)
 
   return (
-    <div className="flex flex-col gap-4">
-      <FieldGroup label="مكان صلاة الجنازة">
+    <div data-section="static:prayer-burial" className="flex flex-col gap-4">
+      <FieldGroup field="prayerLocation" label="مكان صلاة الجنازة">
         <Input value={funeral.prayerLocation} onChange={(e) => updateFuneral({ prayerLocation: e.target.value })} placeholder="مسجد الشهداء" />
       </FieldGroup>
 
@@ -121,7 +121,7 @@ export function PrayerBurialFields() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            {/* نفس فكرة "التاريخ الهجري" في (بيانات الفقيد ← إظهار تاريخ ومكان الوفاة)
+            {/* نفس فكرة "التاريخ الهجري" في (بيانات الفقيد ← تاريخ الوفاة)
                 بالضبط — وتستهلك نفس حقل deceased.hijriOffsetDays المشترك عمداً (لا
                 حقل مستقل خاص بتاريخ الدفن)، فتعديل يوم (+/-) من أيّ من الموضعين
                 ينعكس فوراً في الموضع الآخر أيضاً، كما طُلب صراحةً. */}
@@ -147,10 +147,10 @@ export function PrayerBurialFields() {
                   +
                 </button>
               </div>
-              <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم — نفس الضبط في (إظهار تاريخ ومكان الوفاة)</p>
+              <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم — نفس الضبط في (تاريخ الوفاة)</p>
             </FieldGroup>
 
-            <FieldGroup label="مكان الدفن (اختياري)">
+            <FieldGroup field="burialLocation" label="مكان الدفن (اختياري)">
               <Input value={funeral.burialLocation ?? ""} onChange={(e) => updateFuneral({ burialLocation: e.target.value })} />
             </FieldGroup>
           </div>
@@ -160,10 +160,6 @@ export function PrayerBurialFields() {
   )
 }
 
-const CONDOLENCE_TIME_OPTIONS = [
-  "بعد صلاة الظهر", "بعد صلاة العصر", "بعد صلاة المغرب", "بعد صلاة العشاء",
-  "بين صلاتي العصر والمغرب", "بين صلاتي المغرب والعشاء",
-]
 const BY_HOURS = "by-hours"
 
 /** موعد ومكان التعزية لجمهور واحد — المكان المشترك للرجال والنساء يُحفظ في حقول الرجال. */
@@ -180,7 +176,7 @@ function CondolenceDetailsFields({ title, audience }: { title: string; audience:
   const weekday = (iso: string) => formatDays([iso], data.format) || undefined
 
   return (
-    <fieldset className="flex flex-col gap-4 rounded-lg border border-black/20 p-3">
+    <fieldset data-field={noteKey} className="flex flex-col gap-4 rounded-lg border border-black/20 p-3">
       <legend className="px-1 text-sm font-bold text-foreground">{title}</legend>
       <div className="grid grid-cols-2 gap-4">
         <FieldGroup label="اليوم الأول" hint={weekday(dates.first)}>
@@ -248,8 +244,8 @@ export function CondolencesFields() {
   const [showMore, setShowMore] = useState(true)
 
   return (
-    <div className="flex flex-col gap-4">
-      <FieldGroup label="التعزية العامة">
+    <div data-section="static:condolences" className="flex flex-col gap-4">
+      <FieldGroup field="condolencesGeneral" label="التعزية العامة">
         <Textarea
           value={funeral.condolencesGeneral ?? ""}
           onFocus={() => {
@@ -294,7 +290,7 @@ export function CondolencesFields() {
             <p className="mt-1 text-xs text-black/65">للتركيز على المعلومات المهمة بداخله</p>
           </div>
 
-          <FieldGroup label="ملاحظات إضافية (اختياري)">
+          <FieldGroup field="extraNotes" label="ملاحظات إضافية (اختياري)">
             <Textarea value={funeral.extraNotes ?? ""} onChange={(e) => updateFuneral({ extraNotes: e.target.value })} />
           </FieldGroup>
         </>
@@ -306,14 +302,19 @@ export function CondolencesFields() {
 export function FillGapFields() {
   const funeral = useEditorStore((s) => s.data.funeral)
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
+  const fitAtBaseSize = useEditorStore((s) => s.fitAtBaseSize)
+  const autoFill = funeral.autoFillPage ?? true
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-section="static:fill-gap" className="flex flex-col gap-3">
       <Checkbox
         label="ملء الصفحة تلقائياً (تكبير النص وتوزيع المسافات)"
-        checked={funeral.autoFillPage ?? true}
+        checked={autoFill}
         onChange={(e) => updateFuneral({ autoFillPage: e.target.checked })}
       />
+      {autoFill && fitAtBaseSize && (
+        <p className="text-xs text-black/65">الصفحة ممتلئة الآن بأكبر خط يتّسع، فلا فراغ لتوزيعه.</p>
+      )}
       <Checkbox
         label="إضافة خط فاصل فوق الفقرات الأخيرة"
         checked={funeral.extraDividerLine ?? false}
@@ -336,12 +337,13 @@ export function CustomTextsFields() {
   const printFooterChecked = funeral.printFooterEnabled ?? templateSuggestsFooter
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-section="static:custom-texts" className="flex flex-col gap-4">
       <p className="-mt-1 text-xs text-black/65">
         كل جملة ثابتة في النعوة قابلة للتحكم — فعّل &quot;تخصيص&quot; لتغيير أي منها بنصّك الخاص.
       </p>
       <div>
         <CustomTextOverride
+          field="mourningLine"
           label="جملة النعي"
           computedDefault={defaultMourningLine(deceased.gender)}
           value={customTexts?.mourningLine}
@@ -352,6 +354,7 @@ export function CustomTextsFields() {
         </p>
       </div>
       <CustomTextOverride
+        field="closingDua"
         label="خاتمة الدعاء"
         computedDefault={defaultClosingDua(deceased.gender)}
         value={customTexts?.closingDua}
@@ -367,6 +370,7 @@ export function CustomTextsFields() {
         {printFooterChecked && (
           <div className="mt-3">
             <CustomTextOverride
+              field="printFooterText"
               label="نص فوتر المطبعة"
               computedDefault={defaultPrintFooterText()}
               value={customTexts?.printFooterText}
@@ -384,7 +388,7 @@ export function DateFormatFields() {
   const updateFormat = useEditorStore((s) => s.updateFormat)
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div data-section="static:date-format" className="grid grid-cols-3 gap-4">
       <FieldGroup label="ترتيب التاريخ">
         <Select value={format.dateOrder} onChange={(e) => updateFormat({ dateOrder: e.target.value as typeof format.dateOrder })}>
           <option value="hijri-first">هجري ثم ميلادي</option>

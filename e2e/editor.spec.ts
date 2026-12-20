@@ -1,4 +1,7 @@
-import { canvas, expect, fieldAfterLabel, nameInput, openEditor, relativeCard, test } from "./fixtures"
+import type { Page } from "@playwright/test"
+import {
+  canvas, DENSE_OBITUARY, expect, fieldAfterLabel, nameInput, openEditor, openSavedObituary, pageFit, PASTED_MESSAGE, prayerInput, relativeCard, test,
+} from "./fixtures"
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page)
@@ -128,7 +131,7 @@ test("فوتر المطبعة سطر واحد بنحو ٨٠٪ من العرض، 
     line.evaluate((node) => {
       const el = node as HTMLElement
       const box = el.parentElement as HTMLElement
-      return { ratio: el.offsetWidth / box.clientWidth, oneLine: el.offsetHeight < parseFloat(getComputedStyle(el).fontSize) * 2.5 }
+      return { ratio: el.offsetWidth / box.clientWidth, oneLine: el.offsetHeight < parseFloat(getComputedStyle(el).lineHeight) * 1.5 }
     })
 
   await expect.poll(async () => (await fill()).ratio, { timeout: 10_000 }).toBeGreaterThan(0.72)
@@ -273,4 +276,93 @@ test("التراجع عن تخصيص نص يعيد مفتاح التخصيص إ�
   await page.waitForTimeout(700)
   await page.getByRole("button", { name: "تراجع" }).click()
   await expect(toggle).not.toBeChecked()
+})
+
+async function pasteAndFill(page: Page) {
+  await page.locator("button:visible", { hasText: "لصق نص نعوة كامل" }).click()
+  await page.getByLabel("نص النعوة").fill(PASTED_MESSAGE)
+  await page.getByRole("button", { name: "تعبئة الحقول المحددة" }).click()
+}
+
+test("لصق نص كامل على سطح المكتب يملأ الحقول ويُتراجع عنه بخطوة واحدة", async ({ page }) => {
+  await pasteAndFill(page)
+  await expect(nameInput(page)).toHaveValue("سامر اختبار النجار")
+  await expect(prayerInput(page)).toHaveValue("مسجد الرحمة")
+  await expect(page.locator("p:visible", { hasText: "المعلومات الأساسية مكتملة" })).toBeVisible()
+  await page.getByRole("button", { name: "تراجع" }).click()
+  await expect(nameInput(page)).toHaveValue("")
+  await expect(prayerInput(page)).toHaveValue("")
+})
+
+test("النقر على سطر في المعاينة يضع المؤشر في حقله", async ({ page }) => {
+  await pasteAndFill(page)
+  await canvas(page).locator('[data-edit-field="name"]').click()
+  await expect(nameInput(page)).toBeFocused()
+  await canvas(page).locator('[data-edit-field="prayerLocation"]').first().click()
+  await expect(prayerInput(page)).toBeFocused()
+  await expect(prayerInput(page)).toBeInViewport()
+})
+
+test("كل كتلة في المعاينة لها قسم ظاهر في النموذج", async ({ page }) => {
+  await pasteAndFill(page)
+  await page.getByLabel("إظهار تاريخ ومكان الوفاة في النعوة").locator("visible=true").check()
+  const orphans = await canvas(page).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>("[data-edit]")]
+      .map((el) => el.dataset.edit!)
+      .filter((id) => ![...document.querySelectorAll(`[data-section="${id}"]`)].some((el) => el.getClientRects().length > 0))
+  )
+  expect(orphans).toEqual([])
+})
+
+test("تاريخ الوفاة ظاهر دائماً وأيام التعزية تتبعه", async ({ page }) => {
+  await page.locator('[data-section="static:death-date"]:visible input[type=date]').fill("2026-03-10")
+  await page.locator('[data-section="static:prayer-burial"]:visible input[type=date]').fill("2026-03-10")
+  await page.locator('[data-field="condolencesMen"]:visible input:not([type=date])').first().fill("قاعة الاختبار")
+  await expect(canvas(page)).toContainText("الأربعاء ١١ والخميس ١٢ آذار")
+})
+
+test("ترتيب الفئات بالسحب يبقى بعد إعادة الفتح، وزر واحد يعيد الترتيب التلقائي", async ({ page }) => {
+  await openSavedObituary(page, { ...DENSE_OBITUARY, relatives: DENSE_OBITUARY.relatives.slice(0, 3) })
+  const titles = page.locator('button[aria-label="ترتيب فئة القرابة"]:visible + span')
+  const restore = page.getByRole("button", { name: "العودة إلى الترتيب التلقائي" })
+  await expect(titles).toHaveText(["الوالدين", "أرملته", "بناته"])
+  await expect(restore).toHaveCount(0)
+
+  const handles = page.locator('button[aria-label="ترتيب فئة القرابة"]:visible')
+  await handles.nth(2).scrollIntoViewIfNeeded()
+  const from = (await handles.nth(2).boundingBox())!
+  const to = (await handles.nth(1).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y - 10, { steps: 12 })
+  await page.mouse.up()
+  await expect(titles).toHaveText(["الوالدين", "بناته", "أرملته"])
+
+  await page.waitForTimeout(500)
+  await openEditor(page)
+  await expect(titles).toHaveText(["الوالدين", "بناته", "أرملته"])
+  await restore.click()
+  await expect(titles).toHaveText(["الوالدين", "أرملته", "بناته"])
+  await expect(restore).toHaveCount(0)
+})
+
+test("صورة الفقيد مع نص كثيف: الصفحة تستقر بلا فيض والكتابة تستجيب", async ({ page }) => {
+  const photoDataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas")
+    c.width = 300
+    c.height = 400
+    c.getContext("2d")!.fillRect(0, 0, 300, 400)
+    return c.toDataURL("image/jpeg")
+  })
+  await openSavedObituary(page, { ...DENSE_OBITUARY, deceased: { ...DENSE_OBITUARY.deceased, photoDataUrl } })
+  const photo = canvas(page).locator('[data-edit="static:photo"]')
+  await expect(photo).toBeVisible()
+  const fit = await pageFit(canvas(page))
+  expect(fit.overflowPx).toBeLessThanOrEqual(0)
+  expect(fit.freePx).toBeLessThan(40)
+  // الصورة تصغر مع النص، لكن ليس تحت ٦٠٪ من ارتفاعها (٣٧٨px).
+  expect(await photo.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(226)
+
+  await nameInput(page).fill("اسم جديد للاختبار")
+  await expect(canvas(page)).toContainText("اسم جديد للاختبار", { timeout: 3_000 })
 })

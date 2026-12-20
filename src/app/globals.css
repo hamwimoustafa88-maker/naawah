@@ -95,6 +95,32 @@ body {
   }
 }
 
+/* المعاينة القابلة للنقر (EditableCanvas) — outline لا border: لا يغيّر مقاس أي سطر. */
+.editable-canvas,
+.editable-canvas [data-edit] {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .editable-canvas [data-edit]:hover {
+    outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 3px;
+  }
+}
+
+/* الحقل الذي وصل إليه المستخدم من المعاينة أو من ملخّص ما ينقص. */
+@keyframes edit-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+.edit-flash {
+  border-radius: 0.5rem;
+  animation: edit-flash 1.6s ease-out;
+}
+
 /* فتح الإجابة بسلاسة مع بقاء details الأصلي مفتوحاً للزاحف؛ المتصفحات الأقدم تفتحه مباشرة. */
 @supports (interpolate-size: allow-keywords) {
   .faq-item {

@@ -93,10 +93,16 @@ export function Toggle({
   )
 }
 
-export function FieldGroup({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+export function FieldGroup({ label, children, hint, field }: {
+  label: string
+  children: ReactNode
+  hint?: string
+  /** اسم الحقل للانتقال إليه من المعاينة (راجع revealSection.ts). */
+  field?: string
+}) {
   const labelId = useId()
   return (
-    <div>
+    <div data-field={field}>
       <Label id={labelId}>{label}</Label>
       <FieldLabelContext value={labelId}>{children}</FieldLabelContext>
       {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}

@@ -1,7 +1,7 @@
 "use client"
 
 import { create } from "zustand"
-import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, createEmptyRelativeGroup, insertRelativeGroup, todayISO } from "@/lib/obituary/defaults"
+import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, createEmptyRelativeGroup, insertRelativeGroup, todayISO, withAutoRelativesOrder } from "@/lib/obituary/defaults"
 import type { BulkNameEntry } from "@/lib/obituary/bulkNames"
 import type { FitStatus } from "@/lib/obituary/exportChecks"
 import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
@@ -17,7 +17,9 @@ interface EditorState {
 
   /** ملاءمة المحتوى لصفحة A4 — حالة واجهة يحدّثها ObituaryCanvas. */
   fitStatus: FitStatus
-  setFitStatus: (status: FitStatus) => void
+  /** النص لم يُكبَّر فوق حجمه العادي: الصفحة ممتلئة، أو الملء التلقائي معطّل. */
+  fitAtBaseSize: boolean
+  setFit: (status: FitStatus, atBaseSize: boolean) => void
 
   /**
    * معرّف النعوة الحالية — هو نفسه معرّفها في التخزين المحلي (lib/drafts) وأساس منع
@@ -68,7 +70,9 @@ interface EditorState {
   addRelativeGroup: (categoryKey: RelativeCategoryKey) => string
   removeRelativeGroup: (groupId: string) => void
   updateRelativeGroup: (groupId: string, patch: Partial<RelativeGroup>) => void
+  /** ترتيب المستخدم بالسحب — يوقف الترتيب التلقائي لهذه النعوة. */
   reorderRelativeGroups: (groups: RelativeGroup[]) => void
+  restoreAutoRelativesOrder: () => void
 
   addPerson: (groupId: string) => void
   /** يملأ الصفوف الفارغة أولاً، ثم يضيف الباقي — لصق عدة أسماء دفعة واحدة. */
@@ -76,6 +80,9 @@ interface EditorState {
   updatePerson: (groupId: string, personId: string, patch: Partial<Person>) => void
   removePerson: (groupId: string, personId: string) => void
   reorderPersons: (groupId: string, members: Person[]) => void
+
+  /** تعديل عدة حقول دفعة واحدة، فيلغيها زر التراجع كخطوة واحدة (لصق نص كامل). */
+  applyToData: (update: (data: ObituaryData) => ObituaryData) => void
 
   loadSample: () => void
   reset: () => void
@@ -167,14 +174,16 @@ export const useEditorStore = create<EditorState>((set) => ({
     }),
 
   fitStatus: "ok",
-  setFitStatus: (fitStatus) => set((s) => (s.fitStatus === fitStatus ? s : { fitStatus })),
+  fitAtBaseSize: false,
+  setFit: (fitStatus, fitAtBaseSize) =>
+    set((s) => (s.fitStatus === fitStatus && s.fitAtBaseSize === fitAtBaseSize ? s : { fitStatus, fitAtBaseSize })),
 
   archiveKey: "",
   startNewObituary: () => set((s) => ({ data: withDefaultDates(s.data), archiveKey: crypto.randomUUID() })),
 
   draftsReady: false,
   draftSaveFailed: false,
-  openObituary: (id, data) => set({ data, archiveKey: id }),
+  openObituary: (id, data) => set({ data: withAutoRelativesOrder(data), archiveKey: id }),
 
   previewBodyFontFamily: undefined,
   previewNameFontFamily: undefined,
@@ -224,7 +233,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       data: { ...s.data, relatives: s.data.relatives.map((g) => (g.id === groupId ? { ...g, ...patch } : g)) },
     })),
 
-  reorderRelativeGroups: (groups) => set((s) => ({ data: { ...s.data, relatives: groups } })),
+  reorderRelativeGroups: (groups) => set((s) => ({ data: { ...s.data, relatives: groups, relativesOrderManual: true } })),
+  restoreAutoRelativesOrder: () => set((s) => ({ data: withAutoRelativesOrder({ ...s.data, relativesOrderManual: undefined }) })),
 
   addPerson: (groupId) =>
     set((s) => ({
@@ -282,8 +292,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       data: { ...s.data, relatives: s.data.relatives.map((g) => (g.id === groupId ? { ...g, members } : g)) },
     })),
 
+  applyToData: (update) => set((s) => ({ data: update(s.data) })),
+
   // نعوة جديدة = ملف أرشيف جديد في Drive — تجديد archiveKey مع كل استبدال كامل للبيانات.
   loadSample: () => set({ data: SAMPLE_OBITUARY_DATA, archiveKey: crypto.randomUUID() }),
   reset: () => set({ data: withDefaultDates(createEmptyData()), archiveKey: crypto.randomUUID() }),
-  loadData: (data) => set({ data, archiveKey: crypto.randomUUID() }),
+  loadData: (data) => set({ data: withAutoRelativesOrder(data), archiveKey: crypto.randomUUID() }),
 }))

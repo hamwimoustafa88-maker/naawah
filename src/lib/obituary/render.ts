@@ -68,7 +68,13 @@ export function deceasedNameLine(deceased: DeceasedInfo): string {
  * هذا الفرع تحديداً). null إن لم ينطبق شيء.
  */
 export function identityLine(deceased: DeceasedInfo, format: FormatPrefs = DEFAULT_FORMAT_PREFS): string | null {
-  return [spouseLine(deceased), deathInfoLine(deceased, format)].filter(Boolean).join("، ") || null
+  const { spouse, deathInfo } = identityParts(deceased, format)
+  return [spouse, deathInfo].filter(Boolean).join("، ") || null
+}
+
+/** جزآ سطر الهوية منفصلين — كل منهما يُعدَّل من قسم مختلف في المحرر. */
+export function identityParts(deceased: DeceasedInfo, format: FormatPrefs) {
+  return { spouse: spouseLine(deceased), deathInfo: deathInfoLine(deceased, format) }
 }
 
 function spouseLine(deceased: DeceasedInfo): string | null {
@@ -113,6 +119,8 @@ function deathInfoLine(deceased: DeceasedInfo, format: FormatPrefs): string | nu
 
 export interface RenderedRelativeGroup {
   id: string
+  /** معرّف الفئة في data.relatives — يختلف عن id في الوالدين فقط (سطران من فئة واحدة). */
+  groupId: string
   label: string
   text: string
   parts: RelativeTextPart[]
@@ -154,6 +162,7 @@ export function relativesBlocks(data: ObituaryData): RenderedRelativeGroup[] {
       if (father) {
         blocks.push({
           id: `${g.id}-father`,
+          groupId: g.id,
           label: PARENT_LABELS.father[data.deceased.gender],
           ...renderedMembers([father]),
         })
@@ -161,6 +170,7 @@ export function relativesBlocks(data: ObituaryData): RenderedRelativeGroup[] {
       if (mother) {
         blocks.push({
           id: `${g.id}-mother`,
+          groupId: g.id,
           label: PARENT_LABELS.mother[data.deceased.gender],
           ...renderedMembers([mother]),
         })
@@ -170,6 +180,7 @@ export function relativesBlocks(data: ObituaryData): RenderedRelativeGroup[] {
 
     blocks.push({
       id: g.id,
+      groupId: g.id,
       label: relativeCategoryLabel(g.categoryKey, data.deceased.gender, namedMembers, g.customLabel),
       ...renderedMembers(namedMembers),
     })
@@ -249,7 +260,7 @@ export function burialLine(data: ObituaryData): string | null {
 
 /** يوما التعزية: ما حدّده المستخدم، وإلا اليومان التاليان للوفاة. */
 export function condolenceDates(data: ObituaryData, details: CondolenceDetails): { first: string; second: string } {
-  // تاريخ الوفاة يبدأ بتاريخ اليوم وحقله مطويّ، فدفنٌ أقدم منه يعني أنه لم يُحدَّث.
+  // تاريخ الوفاة يبدأ بتاريخ اليوم وقد لا يعدّله المستخدم، فدفنٌ أقدم منه يعني أنه لم يُحدَّث.
   const base = [data.deceased.deathDateISO, data.funeral.burialDateISO].filter((d): d is string => Boolean(d)).sort()[0] ?? ""
   return {
     first: details.firstDateISO ?? addDaysISO(base, 1),

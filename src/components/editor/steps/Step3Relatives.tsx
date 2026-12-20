@@ -220,7 +220,7 @@ export function FamiliesField() {
   const { includeAreaResidents, areaResidentsName } = data.funeral
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-section="static:families" className="flex flex-col gap-3">
       <CustomTextOverride
         label="العائلات"
         computedDefault={defaultFamiliesLine(data) || FAMILIES_LINE_PREFIX}
@@ -300,6 +300,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
   return (
     <Card
       ref={setNodeRef}
+      data-section={`relative:${groupId}`}
       className="p-3"
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
     >
@@ -402,6 +403,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
 export function Step3Relatives() {
   const data = useEditorStore((s) => s.data)
   const reorderRelativeGroups = useEditorStore((s) => s.reorderRelativeGroups)
+  const restoreAutoRelativesOrder = useEditorStore((s) => s.restoreAutoRelativesOrder)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
@@ -421,7 +423,7 @@ export function Step3Relatives() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-section="relatives" className="flex flex-col gap-3">
       {/* id ثابت — نفس سبب id على DndContext داخل GroupCard أعلاه (تفادي عدّاد
           aria-describedby المُولِّد لعطل hydration mismatch). نسخة واحدة هنا فقط
           (لا تتكرر لكل فئة)، فسلسلة حرفية ثابتة تكفي بلا اشتقاق من أي شيء. */}
@@ -434,6 +436,12 @@ export function Step3Relatives() {
           </div>
         </SortableContext>
       </DndContext>
+
+      {data.relativesOrderManual && (
+        <Button variant="outline" size="sm" onClick={restoreAutoRelativesOrder} className="self-start">
+          العودة إلى الترتيب التلقائي
+        </Button>
+      )}
 
       {/* اختيار فئة من اللائحة يضيفها فوراً — بلا زر منفصل — تسريعاً للعملية.
           إن لم يرغب المستخدم بما اختاره، يحذفه بسهولة عبر أيقونة السلة في بطاقة الفئة.

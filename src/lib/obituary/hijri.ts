@@ -4,12 +4,12 @@ import type { DateOrder, MonthStyle, NumeralSystem } from "./types"
 
 const ARABIC_INDIC = "٠١٢٣٤٥٦٧٨٩"
 
-const LEVANTINE_MONTHS = [
+export const LEVANTINE_MONTHS = [
   "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران",
   "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول",
 ]
 
-const EGYPTIAN_MONTHS = [
+export const EGYPTIAN_MONTHS = [
   "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
   "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
 ]

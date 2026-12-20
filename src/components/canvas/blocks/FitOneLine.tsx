@@ -15,6 +15,8 @@ const MIN_FONT_EM = 0.05
 const FOOTER_SCALE = 0.8
 /** هامش أمان: عرض النص لا يتناسب تماماً مع الحجم بسبب تقريب الخط، فيُترك جزء صغير فارغ. */
 const FIT_MARGIN = 0.99
+/** ارتفاع ثابت لا يتبع حجم النص: الحجم يُضبط بعد useAutoFit، فارتفاع متغيّر كان يُفيض الصفحة بعد قياسها. */
+const LINE_HEIGHT_PX = 28
 
 export function FitOneLine({ text }: { text: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -53,8 +55,8 @@ export function FitOneLine({ text }: { text: string }) {
   }, [text])
 
   return (
-    // overflow:hidden لأن HTML الخادم يُرسم قبل أول قياس.
-    <div ref={boxRef} style={{ overflow: "hidden", whiteSpace: "nowrap" }}>
+    // القصّ أفقي فقط: HTML الخادم يُرسم قبل أول قياس، والحروف الطويلة قد تتجاوز ارتفاع السطر.
+    <div ref={boxRef} style={{ overflowX: "clip", whiteSpace: "nowrap", height: LINE_HEIGHT_PX, lineHeight: `${LINE_HEIGHT_PX}px` }}>
       <span ref={textRef} data-fit-line style={{ display: "inline-block" }}>
         {text}
       </span>

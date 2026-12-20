@@ -213,6 +213,12 @@ export const MOURNING_OPENINGS = [
   "بمزيد من الرضا والتسليم ننعي إليكم وفاة",
 ]
 
+/** خيارات وقت التعزية الجاهزة في المحرر. */
+export const CONDOLENCE_TIME_OPTIONS = [
+  "بعد صلاة الظهر", "بعد صلاة العصر", "بعد صلاة المغرب", "بعد صلاة العشاء",
+  "بين صلاتي العصر والمغرب", "بين صلاتي المغرب والعشاء",
+]
+
 export const DEFAULT_PRINT_FOOTER_TEXT =
   "النعوة الإلكترونية — مشروع خيري لجميع المسلمين — enaawah.scouthub.dev"
 
@@ -378,6 +384,17 @@ export function insertRelativeGroup(groups: RelativeGroup[], group: RelativeGrou
   const rank = categoryRank(group.categoryKey)
   const index = groups.findLastIndex((g) => categoryRank(g.categoryKey) <= rank) + 1
   return [...groups.slice(0, index), group, ...groups.slice(index)]
+}
+
+/**
+ * يعيد فئات النعوة إلى ترتيب RELATIVE_CATEGORY_OPTIONS ما لم يرتّبها المستخدم بالسحب.
+ * يُطبَّق عند فتح نعوة محفوظة، فتأخذ النعوات المكتوبة قبل تغيير الترتيب الترتيبَ الحالي
+ * بلا إعادة كتابتها. يعيد الكائن نفسه إن لم يتغيّر شيء.
+ */
+export function withAutoRelativesOrder(data: ObituaryData): ObituaryData {
+  if (data.relativesOrderManual) return data
+  const relatives = [...data.relatives].sort((a, b) => categoryRank(a.categoryKey) - categoryRank(b.categoryKey))
+  return relatives.every((g, i) => g === data.relatives[i]) ? data : { ...data, relatives }
 }
 
 /** بيانات عرض أولية — إعادة بناء تقريبية لبنية المرفق الأول (الحاج محمود شهاب) لتغذية الكانفاس أثناء التطوير. */

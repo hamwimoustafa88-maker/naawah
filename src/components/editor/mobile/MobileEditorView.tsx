@@ -16,19 +16,24 @@
 // حقل الإدخال تركيزه (focus) فوراً بعد أول حرف — عطل تجربة مستخدم خطير وصامت.
 
 import Link from "next/link"
-import { useState, type ComponentType, type ReactNode } from "react"
-import { Check, Pencil, SlidersHorizontal, UserPlus } from "lucide-react"
+import { useEffect, useState, type ComponentType, type ReactNode } from "react"
+import { Check, ClipboardPaste, Pencil, SlidersHorizontal, UserPlus } from "lucide-react"
 import type { LucideProps } from "lucide-react"
+import { EditableCanvas } from "@/components/canvas/EditableCanvas"
 import { ObituaryCanvas } from "@/components/canvas/ObituaryCanvas"
 import { ResponsiveCanvasFrame } from "@/components/canvas/ResponsiveCanvasFrame"
 import { useEditorStore } from "@/store/editorStore"
 import { relativeCategoryLabel } from "@/lib/obituary/grammar"
+import { missingEssentials, sectionStatus } from "@/lib/obituary/progress"
 import { visibleRelativeGroups } from "@/lib/obituary/render"
 import { cn } from "@/lib/utils/cn"
 import { Button } from "@/components/ui/Button"
 import { ExportActions, STACKED_BUTTON_CLASS } from "@/components/editor/ExportBar"
 import { ExtraExportActions } from "@/components/editor/ExtraExportActions"
 import { FitWarning } from "@/components/editor/FitWarning"
+import { PasteAppliedNotice, PasteObituaryFields } from "@/components/editor/PasteObituary"
+import { ProgressSummary } from "@/components/editor/ProgressSummary"
+import { revealSection, type EditTarget } from "@/components/editor/revealSection"
 import { AddRelativeCategoryField, GroupCard } from "@/components/editor/steps/Step3Relatives"
 import { BottomSheet } from "@/components/editor/mobile/BottomSheet"
 import { SECTION_GROUPS, STATIC_SECTIONS, type SectionGroupId } from "@/components/editor/mobile/sectionRegistry"
@@ -39,6 +44,9 @@ const CHIP_CLASS =
 /** أول قسم يُنصَح المستخدم بالبدء منه — يُميَّز بصرياً في شبكة القائمة (راجع طلب
  * "علامة على الزر الأول" صراحة). ليس له أي أثر وظيفي، مجرّد إرشاد بصري. */
 const FIRST_STEP_NAV_ID = "static:identity"
+
+/** شاشة لصق نص كامل — خارج تسلسل التالي/السابق لأنها أداة لا قسم من النعوة. */
+const PASTE_SCREEN_ID = "paste"
 
 export function MobileEditorView() {
   const data = useEditorStore((s) => s.data)
@@ -57,8 +65,14 @@ export function MobileEditorView() {
   // (طُلب صراحة: يعرف المستخدم أين توقّف، لا يُعاد توجيهه لبداية القائمة في كل مرة).
   const [lastVisitedId, setLastVisitedId] = useState<string | null>(null)
 
+  const [pasteApplied, setPasteApplied] = useState(false)
+  // كائن جديد مع كل طلب، فيعمل الوميض أيضاً عند النقر على السطر نفسه مرتين.
+  const [revealTarget, setRevealTarget] = useState<EditTarget | null>(null)
+  const missingCount = missingEssentials(data).length
+
   const openMenu = () => {
     setActiveId(null)
+    setPasteApplied(false)
     setSheetOpen(true)
   }
   const closeSheet = () => setSheetOpen(false)
@@ -66,7 +80,21 @@ export function MobileEditorView() {
   const goTo = (id: string) => {
     setActiveId(id)
     setLastVisitedId(id)
+    setPasteApplied(false)
   }
+
+  /** يفتح قسماً عند حقل بعينه: من النقر على المعاينة أو من ملخّص ما ينقص. */
+  const openTarget = ({ navId, field }: EditTarget) => {
+    const id = navId === "relatives" ? (relatives[0] ? `relative:${relatives[0].id}` : "add-relative") : navId
+    goTo(id)
+    setSheetOpen(true)
+    setRevealTarget({ navId: id, field })
+  }
+
+  // بعد التركيب لا داخل openTarget: القسم المطلوب لا يوجد في الصفحة قبل فتح اللوحة.
+  useEffect(() => {
+    if (revealTarget) revealSection(revealTarget, { focus: false })
+  }, [revealTarget])
 
   const staticFor = (groupId: SectionGroupId) =>
     STATIC_SECTIONS.filter(
@@ -106,15 +134,16 @@ export function MobileEditorView() {
   const prevId = activeIndex > 0 ? orderedIds[activeIndex - 1] : null
   const nextId = activeIndex >= 0 && activeIndex < orderedIds.length - 1 ? orderedIds[activeIndex + 1] : null
 
-  // "ابدأ هنا" تظهر فقط قبل أول زيارة لأي قسم إطلاقاً؛ بعدها "أنت هنا" تحل محلها
+  // "ابدأ هنا" تظهر فقط قبل أول زيارة لأي قسم (وما لم يملأه اللصق)؛ بعدها "أنت هنا" تحل محلها
   // على القسم الذي توقّف عنده المستخدم فعلياً (وليس بالضرورة أول قسم في القائمة).
   const badgeFor = (navId: string): "start" | "current" | undefined => {
     if (lastVisitedId) return navId === lastVisitedId ? "current" : undefined
-    return navId === FIRST_STEP_NAV_ID ? "start" : undefined
+    return navId === FIRST_STEP_NAV_ID && sectionStatus(data, navId) === "missing" ? "start" : undefined
   }
 
   const renderChip = (navId: string, Icon: ComponentType<LucideProps>, label: string) => {
     const badge = badgeFor(navId)
+    const status = sectionStatus(data, navId)
     return (
       <button key={navId} type="button" className={cn(CHIP_CLASS, badge && "border-2 border-accent bg-accent/10")} onClick={() => goTo(navId)}>
         {badge && (
@@ -122,14 +151,38 @@ export function MobileEditorView() {
             {badge === "start" ? "ابدأ هنا" : "أنت هنا"}
           </span>
         )}
+        {status && (
+          <span
+            className={cn(
+              "absolute end-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold leading-none text-white",
+              status === "done" ? "bg-green-700" : "bg-amber-700"
+            )}
+          >
+            <span aria-hidden="true">{status === "done" ? <Check size={11} strokeWidth={3.5} /> : "!"}</span>
+          </span>
+        )}
         <Icon size={18} className="text-accent" />
         <span className="line-clamp-2">{label}</span>
+        {status && <span className="sr-only">{status === "done" ? "(مكتمل)" : "(ناقص)"}</span>}
       </button>
     )
   }
 
   const renderMenu = (): ReactNode => (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
+        {pasteApplied && <PasteAppliedNotice />}
+        <ProgressSummary onSelect={openTarget} />
+        <button
+          type="button"
+          onClick={() => setActiveId(PASTE_SCREEN_ID)}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/5 px-3 text-sm font-bold text-foreground active:bg-accent/15"
+        >
+          <ClipboardPaste size={17} className="text-accent" />
+          لصق نص نعوة كامل
+          <span className="font-normal text-black/65">(من واتساب مثلاً)</span>
+        </button>
+      </div>
       {SECTION_GROUPS.map((group) => {
         if (group.id === "relatives") {
           return (
@@ -168,7 +221,18 @@ export function MobileEditorView() {
   let sheetBody: ReactNode = renderMenu()
   let onBack: (() => void) | undefined
 
-  if (activeId === "add-relative") {
+  if (activeId === PASTE_SCREEN_ID) {
+    sheetTitle = "لصق نص نعوة كامل"
+    sheetBody = (
+      <PasteObituaryFields
+        onApplied={() => {
+          setActiveId(null)
+          setPasteApplied(true)
+        }}
+      />
+    )
+    onBack = backToMenu
+  } else if (activeId === "add-relative") {
     sheetTitle = "إضافة فئة قرابة"
     // onAdded ينقل مباشرة لشاشة الفئة الجديدة فور اختيارها — بدل البقاء على شاشة
     // "إضافة فئة قرابة" فارغة (عطل حقيقي: لم يكن يظهر أي أثر إلا بالنقر يدوياً على
@@ -200,7 +264,7 @@ export function MobileEditorView() {
   // تالٍ ليس هناك داعٍ لزر "التالي" المعطَّل دائماً؛ نستبدله بزر "إنهاء البناء"
   // يُغلق البوتوم-شيت مباشرة ليكشف المعاينة النهائية الكاملة، بطلب صريح.
   const sheetFooter =
-    activeId !== null ? (
+    activeId !== null && activeId !== PASTE_SCREEN_ID ? (
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -234,17 +298,20 @@ export function MobileEditorView() {
   return (
     <div className="flex flex-col gap-4 px-4 py-6 pb-28">
       <div className="w-full overflow-x-hidden overflow-y-auto rounded-lg">
-        <ResponsiveCanvasFrame>
-          {/* id مستقل عن نسخة سطح المكتب (EditorShell.tsx) عمداً — كلا الفرعين
-              مُركَّبان معاً دائماً في DOM (التبديل بينهما بـCSS فقط: lg:hidden/hidden
-              lg:grid)، فمعرّف id="obituary-canvas" مكرر كان يجعل
-              document.getElementById في lib/export/actions.ts يُصادف دائماً نسخة
-              الجوال المخفية (٠×٠px) أولاً على شاشات سطح المكتب — عطل حقيقي صادفناه:
-              تصدير PNG يفشل بـ"فشل تحويل الكانفاس إلى صورة" وتصدير PDF ينتج صفحة
-              فارغة فعلياً (صورة JPEG مُضمَّنة بأبعاد 0×0). راجع getCanvasNode(). */}
-          <ObituaryCanvas data={data} id="obituary-canvas-mobile" reportFit />
-        </ResponsiveCanvasFrame>
+        <EditableCanvas onEdit={openTarget}>
+          <ResponsiveCanvasFrame>
+            {/* id مستقل عن نسخة سطح المكتب (EditorShell.tsx) عمداً — كلا الفرعين
+                مُركَّبان معاً دائماً في DOM (التبديل بينهما بـCSS فقط: lg:hidden/hidden
+                lg:grid)، فمعرّف id="obituary-canvas" مكرر كان يجعل
+                document.getElementById في lib/export/actions.ts يُصادف دائماً نسخة
+                الجوال المخفية (٠×٠px) أولاً على شاشات سطح المكتب — عطل حقيقي صادفناه:
+                تصدير PNG يفشل بـ"فشل تحويل الكانفاس إلى صورة" وتصدير PDF ينتج صفحة
+                فارغة فعلياً (صورة JPEG مُضمَّنة بأبعاد 0×0). راجع getCanvasNode(). */}
+            <ObituaryCanvas data={data} id="obituary-canvas-mobile" reportFit />
+          </ResponsiveCanvasFrame>
+        </EditableCanvas>
       </div>
+      <p className="-mt-1 text-center text-xs text-black/65">اضغط على أي سطر في المعاينة لتعديله</p>
 
       <FitWarning />
       <ExportActions
@@ -277,9 +344,15 @@ export function MobileEditorView() {
       >
         <Pencil size={16} />
         تعديل البيانات
+        {missingCount > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs text-amber-800">
+            <span className="sr-only">الناقص: </span>
+            {missingCount.toLocaleString("ar-EG")}
+          </span>
+        )}
       </button>
 
-      <BottomSheet open={sheetOpen} onClose={closeSheet} title={sheetTitle} onBack={onBack} footer={sheetFooter}>
+      <BottomSheet open={sheetOpen} onClose={closeSheet} title={sheetTitle} screenId={activeId} onBack={onBack} footer={sheetFooter}>
         {sheetBody}
       </BottomSheet>
     </div>

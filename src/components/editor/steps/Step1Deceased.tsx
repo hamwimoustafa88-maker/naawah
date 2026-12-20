@@ -31,7 +31,7 @@ export function IdentityFields() {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div data-section="static:identity" className="grid grid-cols-2 gap-4">
       <FieldGroup label="الجنس">
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -74,7 +74,7 @@ export function IdentityFields() {
       </FieldGroup>
 
       <div className="col-span-2">
-        <FieldGroup label="الاسم الكامل">
+        <FieldGroup field="name" label="الاسم الكامل">
           <Input value={deceased.name} onChange={(e) => update({ name: e.target.value })} placeholder="محمود محمد شهاب" />
         </FieldGroup>
       </div>
@@ -98,7 +98,7 @@ export function MarhoomFields() {
   const update = useEditorStore((s) => s.updateDeceased)
 
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div data-section="static:marhoom" className="grid grid-cols-2 gap-4">
       <div className={deceased.marhoomStyle === "custom" ? "col-span-1" : "col-span-2"}>
         <FieldGroup label="عبارة الترحّم" hint="تظهر مباشرة فوق اسم الفقيد">
           <div className="flex items-center gap-2">
@@ -162,23 +162,50 @@ export function DeathDateFields() {
     : null
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-section="static:death-date" className="flex flex-col gap-4">
       {/* حقل "بلد الوفاة" مخفيّ من الواجهة بطلب صريح — القيمة الافتراضية (createEmptyData)
           تبقى محفوظة في البيانات لأغراض الإحصاءات المجهولة فقط، بلا واجهة تعديل. */}
 
-      {/*
-        تاريخ ومكان الوفاة (والتاريخ الهجري المرافق لهما) مخفيّة من الطباعة
-        افتراضياً (بنفس نمط "إظهار معلومات الميلاد" في BirthInfoFields أسفل) —
-        عطل حقيقي واجهناه: مكان الوفاة كان يُطبع دائماً بلا أي تحكّم، وتاريخ
-        الوفاة لا يُطبع إطلاقاً، بصرف النظر عن رغبة المستخدم. الحقول الثلاثة
-        تختفي معاً كليّاً حين إلغاء التفعيل (لا حقل ظاهر فارغ فقط) — نفس سلوك
-        BirthInfoFields تماماً، بلا مسح أي قيمة محفوظة.
-        ملاحظة: التاريخ الهجري (hijriOffsetDays) يُستهلَك أيضاً في تحويل تاريخ
-        الصلاة والدفن (funeralSentence في render.ts)، المطبوع دائماً بلا علاقة
-        بهذا الخيار — إخفاء الأداة هنا لا يمسح القيمة المخزَّنة (تبقى مُستعملة
-        لذلك الغرض)، فقط تصبح غير قابلة للتعديل من الواجهة ما لم يُفعَّل هذا
-        الخيار. طُلب صراحةً تجميعها هنا رغم هذا الاستهلاك المزدوج.
-      */}
+      {/* التاريخ ظاهر دائماً لأن أيام التعزية والتنبيهات تُحسب منه ولو لم يُطبع.
+          خيار الإظهار يتحكّم بطباعته وبمكان الوفاة فقط، بلا مسح أي قيمة محفوظة. */}
+      <div className="grid grid-cols-2 gap-4">
+        <FieldGroup field="deathDate" label="تاريخ الوفاة" hint="تاريخ اليوم افتراضياً. تُحسب منه أيام التعزية">
+          <Input
+            type="date"
+            value={deceased.deathDateISO}
+            onFocus={() => {
+              if (!deceased.deathDateISO) update({ deathDateISO: todayISO() })
+            }}
+            onChange={(e) => update({ deathDateISO: e.target.value })}
+          />
+        </FieldGroup>
+
+        <FieldGroup label="التاريخ الهجري">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
+              onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays - 1 })}
+              aria-label="تأخير يوم"
+            >
+              −
+            </button>
+            <div className="flex-1 rounded-lg border border-black/25 bg-white px-3 py-2 text-center text-sm">
+              {hijriDisplay ?? "—"}
+            </div>
+            <button
+              type="button"
+              className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
+              onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays + 1 })}
+              aria-label="تقديم يوم"
+            >
+              +
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم</p>
+        </FieldGroup>
+      </div>
+
       <Checkbox
         label="إظهار تاريخ ومكان الوفاة في النعوة"
         checked={deceased.showDeathInfo ?? false}
@@ -186,71 +213,31 @@ export function DeathDateFields() {
       />
 
       {deceased.showDeathInfo && (
-        <div className="grid grid-cols-2 gap-4">
-          <FieldGroup label="تاريخ الوفاة" hint="تاريخ اليوم افتراضياً، ويمكن تغييره">
-            <Input
-              type="date"
-              value={deceased.deathDateISO}
-              onFocus={() => {
-                if (!deceased.deathDateISO) update({ deathDateISO: todayISO() })
-              }}
-              onChange={(e) => update({ deathDateISO: e.target.value })}
-            />
-          </FieldGroup>
-
-          <FieldGroup label="التاريخ الهجري">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
-                onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays - 1 })}
-                aria-label="تأخير يوم"
-              >
-                −
-              </button>
-              <div className="flex-1 rounded-lg border border-black/25 bg-white px-3 py-2 text-center text-sm">
-                {hijriDisplay ?? "—"}
-              </div>
-              <button
-                type="button"
-                className="h-9 w-9 shrink-0 rounded-md border border-black/25 hover:bg-black/5"
-                onClick={() => update({ hijriOffsetDays: deceased.hijriOffsetDays + 1 })}
-                aria-label="تقديم يوم"
-              >
-                +
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-black/65">لضبط اختلاف الرؤية ±يوم</p>
-          </FieldGroup>
-
-          <div className="col-span-2">
-            <FieldGroup
-              label="مكان وفاة (اختياري)"
-              hint={
-                placeDetectState === "detecting"
-                  ? "جارٍ اكتشاف موقعك تلقائياً…"
-                  : "فارغ افتراضياً — انقر على الحقل ليُقتَرح مكانك الحالي تلقائياً (قابل للتعديل الكامل). مثال: كاليفورنيا ← يظهر «المتوفى/المتوفاة في كاليفورنيا»"
-              }
-            >
-              <Input
-                value={deceased.deathPlaceNote ?? ""}
-                onFocus={async () => {
-                  // نحاول مرة واحدة فقط لكل تركيب — لا نُعيد المحاولة عند كل تركيز
-                  // لاحق (خصوصاً بعد فشل أول محاولة: بلا اتصال، أو تعذّر ترجمة الاسم للعربية).
-                  if (deceased.deathPlaceNote || placeDetectState !== "idle") return
-                  setPlaceDetectState("detecting")
-                  const { archiveKey } = useEditorStore.getState()
-                  const place = await detectWriterPlaceAr()
-                  setPlaceDetectState("done")
-                  // ربما كتب المستخدم المكان أو فتح نعوة أخرى أثناء الانتظار.
-                  const now = useEditorStore.getState()
-                  if (place && now.archiveKey === archiveKey && !now.data.deceased.deathPlaceNote) update({ deathPlaceNote: place })
-                }}
-                onChange={(e) => update({ deathPlaceNote: e.target.value })}
-              />
-            </FieldGroup>
-          </div>
-        </div>
+        <FieldGroup
+          label="مكان وفاة (اختياري)"
+          hint={
+            placeDetectState === "detecting"
+              ? "جارٍ اكتشاف موقعك تلقائياً…"
+              : "فارغ افتراضياً — انقر على الحقل ليُقتَرح مكانك الحالي تلقائياً (قابل للتعديل الكامل). مثال: كاليفورنيا ← يظهر «المتوفى/المتوفاة في كاليفورنيا»"
+          }
+        >
+          <Input
+            value={deceased.deathPlaceNote ?? ""}
+            onFocus={async () => {
+              // نحاول مرة واحدة فقط لكل تركيب — لا نُعيد المحاولة عند كل تركيز
+              // لاحق (خصوصاً بعد فشل أول محاولة: بلا اتصال، أو تعذّر ترجمة الاسم للعربية).
+              if (deceased.deathPlaceNote || placeDetectState !== "idle") return
+              setPlaceDetectState("detecting")
+              const { archiveKey } = useEditorStore.getState()
+              const place = await detectWriterPlaceAr()
+              setPlaceDetectState("done")
+              // ربما كتب المستخدم المكان أو فتح نعوة أخرى أثناء الانتظار.
+              const now = useEditorStore.getState()
+              if (place && now.archiveKey === archiveKey && !now.data.deceased.deathPlaceNote) update({ deathPlaceNote: place })
+            }}
+            onChange={(e) => update({ deathPlaceNote: e.target.value })}
+          />
+        </FieldGroup>
       )}
     </div>
   )
@@ -261,7 +248,7 @@ export function BirthInfoFields() {
   const update = useEditorStore((s) => s.updateDeceased)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-section="static:birth-info" className="flex flex-col gap-4">
       <Checkbox
         label="إظهار معلومات الميلاد في النعوة (بلد الأصل وتاريخ الميلاد)"
         checked={deceased.showBirthInfo ?? false}
@@ -294,7 +281,7 @@ export function SpouseFields() {
   const showSpouseDeceasedToggle = widowStyle === "زوجة"
 
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div data-section="static:spouse" className="grid grid-cols-2 gap-4">
       <FieldGroup label="لقب الزوج">
         {/* الزوج ذكر دائماً بصرف النظر عن جنس الفقيدة — لذا gender ثابت هنا. */}
         <HonorificSelect
@@ -305,7 +292,7 @@ export function SpouseFields() {
           customClassName="mt-2"
         />
       </FieldGroup>
-      <FieldGroup label="اسم الزوج">
+      <FieldGroup field="spouseName" label="اسم الزوج">
         <Input
           value={deceased.spouseName ?? ""}
           onChange={(e) => update({ spouseName: e.target.value })}
@@ -380,7 +367,7 @@ export function QuranFields() {
   const update = useEditorStore((s) => s.updateDeceased)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-section="static:quran" className="flex flex-col gap-3">
       <FieldGroup label="الآية / العبارة أعلى النعوة">
         <div className="flex items-center gap-2">
           <Select

@@ -10,7 +10,7 @@ import {
 } from "./render"
 import { parseBulkNames } from "./bulkNames"
 import { exportIssues } from "./exportChecks"
-import { createEmptyRelativeGroup, insertRelativeGroup, SAMPLE_OBITUARY_DATA } from "./defaults"
+import { createEmptyRelativeGroup, insertRelativeGroup, SAMPLE_OBITUARY_DATA, withAutoRelativesOrder } from "./defaults"
 import type { FuneralInfo, ObituaryData, Person, RelativeCategoryKey, RelativeGroup } from "./types"
 
 describe("guideFieldValues — تعبئة صيغ الأدلّة من نعوة محفوظة", () => {
@@ -724,6 +724,29 @@ describe("insertRelativeGroup — ترتيب النعوة لا يتبع ترتي
   })
 })
 
+describe("withAutoRelativesOrder — النعوات المحفوظة تأخذ الترتيب الحالي", () => {
+  const withKeys = (...keys: RelativeCategoryKey[]): ObituaryData => ({
+    ...SAMPLE_OBITUARY_DATA,
+    relatives: keys.map((key) => createEmptyRelativeGroup(key)),
+  })
+
+  it("يرتّب فئات نعوة قديمة ولا يغيّر محتواها", () => {
+    const old = withKeys("parents", "co_inlaws", "aunts_paternal", "custom", "uncles_maternal", "sisters")
+    const ordered = withAutoRelativesOrder(old)
+    expect(ordered.relatives.map((g) => g.categoryKey)).toEqual([
+      "parents", "sisters", "uncles_maternal", "aunts_paternal", "co_inlaws", "custom",
+    ])
+    expect(new Set(ordered.relatives)).toEqual(new Set(old.relatives))
+  })
+
+  it("لا يمسّ ترتيباً يدوياً، ولا ينشئ بيانات جديدة إن كان الترتيب صحيحاً", () => {
+    const manual = { ...withKeys("sisters", "parents"), relativesOrderManual: true }
+    expect(withAutoRelativesOrder(manual)).toBe(manual)
+    const ordered = withKeys("parents", "sisters")
+    expect(withAutoRelativesOrder(ordered)).toBe(ordered)
+  })
+})
+
 describe("عدلاؤه/عدلاؤها", () => {
   const member: Person = { id: "1", name: "سامي كرم", isDeceased: false, gender: "male" }
 
@@ -824,9 +847,10 @@ describe("exportIssues — تواريخ متناقضة", () => {
       funeral: { ...SAMPLE_OBITUARY_DATA.funeral, prayerLocation: "مسجد", burialDateISO },
     }, "ok")
 
-  it("ينبّه للدفن قبل الوفاة حين يكون تاريخ الوفاة ظاهراً فقط", () => {
+  it("ينبّه للدفن قبل الوفاة ولو لم يُطبع تاريخها", () => {
     expect(issues({ showDeathInfo: true }, "2026-12-18")).toEqual(["تاريخ الصلاة والدفن يسبق تاريخ الوفاة."])
-    expect(issues({ showDeathInfo: false }, "2026-12-18")).toEqual([])
+    expect(issues({ showDeathInfo: false }, "2026-12-18")).toEqual(["تاريخ الصلاة والدفن يسبق تاريخ الوفاة."])
+    expect(issues({}, "2026-12-19")).toEqual([])
   })
 
   it("ينبّه لتاريخ ميلاد بعد الوفاة", () => {

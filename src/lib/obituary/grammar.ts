@@ -156,6 +156,20 @@ export function relativeCategoryLabel(
   return RELATIVE_LABELS[key][deceasedGender]
 }
 
+/** كل تسميات الفئات بالجمع والمفرد ولكلا الجنسين — يتعرّف بها parseObituary.ts على قوائم الأقارب. */
+export function allRelativeLabels(): { key: RelativeCategoryKey; label: string }[] {
+  return [RELATIVE_LABELS, SINGULAR_LABELS_FIXED, SINGULAR_LABELS_MIXED].flatMap((table) =>
+    Object.entries(table)
+      // تسمية "الوالدين" لا تُطبع، وinlaws_sisters مهملة.
+      .filter(([key]) => key !== "parents" && key !== "inlaws_sisters")
+      .flatMap(([key, labels]) =>
+        Object.values<string | Record<Gender, string>>(labels)
+          .flatMap((label) => (typeof label === "string" ? label : Object.values(label)))
+          .map((label) => ({ key: key as RelativeCategoryKey, label }))
+      )
+  )
+}
+
 /** مقطع من سطر الأقارب — isName يميّز الأسماء لتنسيقها (عريض/تحته خط) دون الروابط والصفات. */
 export interface RelativeTextPart {
   text: string

@@ -92,7 +92,7 @@ export function PhotoCropper({
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            transform: photoCropTransform(crop, PHOTO_FRAME_WIDTH_PX, PHOTO_FRAME_HEIGHT_PX),
+            transform: photoCropTransform(crop),
             userSelect: "none",
           }}
         />

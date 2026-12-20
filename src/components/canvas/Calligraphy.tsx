@@ -43,6 +43,8 @@ interface CalligraphyProps {
    * وجوده (حتى لو فارغاً) يتجاوز أي مسار SVG يدوي، فيُعرض دائماً كنص حيّ.
    */
   customText?: string
+  /** قسم المحرر الذي يفتحه النقر على المخطوطة (راجع EditableCanvas.tsx). */
+  editId?: string
 }
 
 function verseLines(id: string): string[] {
@@ -50,7 +52,7 @@ function verseLines(id: string): string[] {
   return QURAN_VERSES.find((v) => v.id === id)?.lines ?? []
 }
 
-export function Calligraphy({ id, handmadeFile, className, style, widthPx, fontFamily, invert, fontSizeEm, customText }: CalligraphyProps) {
+export function Calligraphy({ id, handmadeFile, className, style, widthPx, fontFamily, invert, fontSizeEm, customText, editId }: CalligraphyProps) {
   const fileKey = handmadeFile ?? id
   if (customText === undefined && HANDMADE_CALLIGRAPHY_IDS.has(fileKey)) {
     return (
@@ -58,6 +60,7 @@ export function Calligraphy({ id, handmadeFile, className, style, widthPx, fontF
       <img
         src={`/calligraphy/handmade/${fileKey}.svg`}
         alt=""
+        data-edit={editId}
         className={className}
         style={{
           ...style,
@@ -77,6 +80,7 @@ export function Calligraphy({ id, handmadeFile, className, style, widthPx, fontF
 
   return (
     <div
+      data-edit={editId}
       className={className}
       style={{
         ...style,

@@ -108,7 +108,7 @@ export function PhotoUpload() {
   }
 
   return (
-    <div>
+    <div data-section="static:photo">
       <Label>صورة الفقيد (اختياري)</Label>
 
       {photoDataUrl ? (

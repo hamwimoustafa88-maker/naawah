@@ -5,7 +5,7 @@
 
 import { useEffect } from "react"
 import { ObituaryContent } from "@/components/canvas/blocks/ObituaryBlocks"
-import { SOFT_MIN_SCALE, useAutoFit } from "@/components/canvas/useAutoFit"
+import { isBelowPreferredFont, useAutoFit } from "@/components/canvas/useAutoFit"
 import { getTemplate } from "@/lib/templates/registry"
 import type { ObituaryData } from "@/lib/obituary/types"
 import { useEditorStore } from "@/store/editorStore"
@@ -26,17 +26,14 @@ export function ObituaryCanvas({
 }) {
   const template = getTemplate(data.templateId)
   const { tokens, Frame } = template
-  const { containerRef, contentRef, scale, tightness } = useAutoFit([data], data.funeral.autoFillPage ?? true)
-  const setFitStatus = useEditorStore((s) => s.setFitStatus)
+  const { containerRef, contentRef, density, result } = useAutoFit([data], data.funeral.autoFillPage ?? true)
+  const setFit = useEditorStore((s) => s.setFit)
 
   useEffect(() => {
-    const container = containerRef.current
-    const content = contentRef.current
-    // النسخة المخفية (سطح المكتب/الجوال) بلا أبعاد، فقياسها لا يعني شيئاً.
-    if (!reportFit || !container || !content || container.clientHeight === 0) return
-    if (content.scrollHeight > container.clientHeight) setFitStatus("overflow")
-    else setFitStatus(scale < SOFT_MIN_SCALE ? "small" : "ok")
-  }, [reportFit, data, scale, tightness, containerRef, contentRef, setFitStatus])
+    // النسخة المخفية (سطح المكتب/الجوال) بلا نتيجة قياس.
+    if (!reportFit || !result) return
+    setFit(result.overflow ? "overflow" : isBelowPreferredFont(result.scale) ? "small" : "ok", result.scale <= 1)
+  }, [reportFit, result, setFit])
 
   return (
     <div
@@ -58,7 +55,7 @@ export function ObituaryCanvas({
     >
       <Frame className="absolute inset-0 h-full w-full" />
       <div ref={contentRef} style={{ position: "relative" }}>
-        <ObituaryContent data={data} template={template} scale={scale} nameHeadingLevel={nameHeadingLevel} ignoreFontPreview={ignoreFontPreview} />
+        <ObituaryContent data={data} template={template} density={density} nameHeadingLevel={nameHeadingLevel} ignoreFontPreview={ignoreFontPreview} />
       </div>
     </div>
   )

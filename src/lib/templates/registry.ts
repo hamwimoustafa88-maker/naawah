@@ -40,7 +40,7 @@ export const TEMPLATES: TemplateDefinition[] = [
       calligraphyFont: "var(--font-amiri-quran)",
     },
     Frame: OliveFrame,
-    divider: "—",
+    divider: "",
     showPrintFooter: false,
     nameLayout: "plain",
   },

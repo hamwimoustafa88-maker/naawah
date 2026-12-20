@@ -6,9 +6,10 @@
 import { Checkbox, Label, Textarea } from "@/components/ui/Field"
 
 export function CustomTextOverride({
-  label, computedDefault, value, onChange,
+  label, computedDefault, value, onChange, field,
 }: {
   label: string
+  field?: string
   computedDefault: string
   value?: string
   onChange: (v: string | undefined) => void
@@ -17,7 +18,7 @@ export function CustomTextOverride({
   const isCustom = value !== undefined
 
   return (
-    <div>
+    <div data-field={field}>
       <div className="mb-1.5 flex items-center justify-between">
         <Label className="mb-0">{label}</Label>
         <Checkbox
