@@ -63,7 +63,7 @@ test("لصق عدة أسماء يملأ الصف الفارغ ويلتقط ال�
 test("التراجع والإعادة يجمعان الكتابة المتتالية", async ({ page }) => {
   const undo = page.getByRole("button", { name: "تراجع" })
   const redo = page.getByRole("button", { name: "إعادة", exact: true })
-  await expect(undo).toBeDisabled()
+  await expect(undo).toBeHidden()
 
   await nameInput(page).pressSequentially("سامي", { delay: 30 })
   await expect(canvas(page)).toContainText("سامي")
@@ -95,7 +95,7 @@ test("الحفظ التلقائي يستعيد النعوة، ونعوة جدي�
 
   await page.getByRole("button", { name: "نعوة جديدة" }).click()
   await expect(nameInput(page)).toHaveValue("")
-  await expect(page.getByRole("button", { name: "تراجع" })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "تراجع" })).toBeHidden()
 })
 
 test("زر نعوة جديدة يفرّغ النعوة ويبقى المسح بعد إعادة الفتح", async ({ page }) => {

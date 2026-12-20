@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test("لا تمرير أفقي وأزرار الترويسة كلها ظاهرة", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
-  for (const name of ["تراجع", "إعادة", "النعوات السابقة", "نعوة جديدة"]) {
+  for (const name of ["النعوات السابقة", "نعوة جديدة"]) {
     await expect(page.getByRole("button", { name }).first()).toBeInViewport()
   }
 })
@@ -357,4 +357,31 @@ test("Enter يضيف الاسم التالي على الجوال ويبقيه ف
   await names.first().press("Enter")
   await expect(names.nth(1)).toBeFocused()
   await expect(names.nth(1)).toBeInViewport({ ratio: 1 })
+})
+
+test("زرا التراجع والإعادة يظهران عند توفر خطوة فقط، ولا يزيحان بقية الأزرار", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const undo = page.getByRole("button", { name: "تراجع" })
+  const redo = page.getByRole("button", { name: "إعادة", exact: true })
+  const savedX = async () => (await page.getByRole("button", { name: "النعوات السابقة" }).boundingBox())!.x
+  await expect(undo).toBeHidden()
+  await expect(redo).toBeHidden()
+
+  await sheet(page).getByRole("button", { name: /الاسم والهوية/ }).click()
+  const name = sheet(page).locator('[data-field="name"] input')
+  await name.fill("سامي")
+  await page.waitForTimeout(700)
+  await expect(undo).toBeInViewport({ ratio: 1 })
+  await expect(redo).toBeHidden()
+  const before = await savedX()
+
+  await undo.click()
+  await expect(name).toHaveValue("")
+  await expect(undo).toBeHidden()
+  await expect(redo).toBeInViewport({ ratio: 1 })
+  expect(await savedX()).toBeCloseTo(before, 0)
+
+  await redo.click()
+  await expect(name).toHaveValue("سامي")
+  await expect(redo).toBeHidden()
 })

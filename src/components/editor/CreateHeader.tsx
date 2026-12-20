@@ -91,6 +91,14 @@ export function CreateHeader() {
 
   const iconButtonClass =
     "inline-flex h-9 w-9 items-center justify-center rounded-full border border-(--home-border) text-(--home-fg) transition-colors hover:bg-(--home-bg) disabled:opacity-40 disabled:pointer-events-none"
+  // بلا خطوة متاحة يختفي الزر ويبقى مكانه محجوزاً: لو انزاحت الأزرار مع كل ظهور واختفاء
+  // لوقع النقر المتكرر على «تراجع» فوق زر آخر.
+  const historyButtonClass = (available: boolean) =>
+    cn(
+      iconButtonClass,
+      "border-(--home-accent) text-(--home-accent) transition-[opacity,scale,visibility] duration-200 disabled:opacity-0",
+      !available && "invisible scale-75"
+    )
   // على الجوال تظهر هذه الأزرار بنصوصها تحت المعاينة (ExportActions في MobileEditorView).
   const exportButtonClass = cn(iconButtonClass, "hidden lg:inline-flex")
 
@@ -131,10 +139,10 @@ export function CreateHeader() {
             </div>
           )}
 
-          <button type="button" onClick={undo} disabled={!canUndo} aria-label="تراجع" title="تراجع" className={iconButtonClass}>
+          <button type="button" onClick={undo} disabled={!canUndo} aria-label="تراجع" title="خطوة إلى الوراء" className={historyButtonClass(canUndo)}>
             <Undo2 size={16} />
           </button>
-          <button type="button" onClick={redo} disabled={!canRedo} aria-label="إعادة" title="إعادة" className={iconButtonClass}>
+          <button type="button" onClick={redo} disabled={!canRedo} aria-label="إعادة" title="خطوة إلى الأمام" className={historyButtonClass(canRedo)}>
             <Redo2 size={16} />
           </button>
 
