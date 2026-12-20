@@ -111,8 +111,12 @@ const GROUP_SEPARATOR_STYLE: CSSProperties = {
 /** Chrome يوقف balance بعد ستة أسطر؛ pretty يمنع الكلمة اليتيمة في القوائم الأطول. */
 const BALANCE_MAX_CHARS = 450
 
+/**
+ * ‎unicode-bidi: isolate إلزامي: واو العطف خارج عنصر الاسم وملاصقة له، وSafari لا يرسم كلمة
+ * مقسومة بين عنصرين بالخط نفسه فيترك مكان «وماريا» فارغاً. العزل يرسم كل جزء وحده بلا أثر على التخطيط.
+ */
 function RelativeNames({ parts, nameStyle }: { parts: RelativeTextPart[]; nameStyle: CSSProperties }) {
-  return <>{parts.map((part, i) => (part.isName ? <span key={i} style={nameStyle}>{part.text}</span> : part.text))}</>
+  return <>{parts.map((part, i) => (part.isName ? <span key={i} style={{ unicodeBidi: "isolate", ...nameStyle }}>{part.text}</span> : part.text))}</>
 }
 
 /**

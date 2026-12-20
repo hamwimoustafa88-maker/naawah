@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { PUBLIC_ID, canvas, expect, fillCompleteObituary, openEditor, test } from "./fixtures"
+import { DENSE_OBITUARY, PUBLIC_ID, canvas, expect, fillCompleteObituary, openEditor, openSavedObituary, test } from "./fixtures"
 
 const CONTINUE = "المتابعة رغم ذلك"
 const pngButton = "تحميل صورة PNG"
@@ -100,4 +100,59 @@ test("الملف المصدَّر يحمل حجم خط المعاينة نفسه
   expect(sizes.length).toBeGreaterThan(1)
   // المتصفح يكتب الحجم بالصيغة المختصرة: font: 400 25.2px / 37.8px …
   for (const size of sizes) expect(svgs.some((svg) => svg.includes(` ${size} / `)), size).toBe(true)
+})
+
+// بعض الهواتف تقيس الحروف داخل صورة SVG أعرض قليلاً من الشاشة، فكانت أسماء الأقارب تلتفّ وتتداخل
+// في الملف وحده. متصفح الاختبار لا يفعل ذلك، فتُوسَّع المسافات في الملف الملتقط لمحاكاته.
+test("أسطر الأقارب في الملف المصدَّر هي أسطر المعاينة نفسها، بكل الخطوط", async ({ page }) => {
+  test.setTimeout(240_000)
+  const photoDataUrl = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  const fonts = ["tajawal", "scheherazade", "cairo", "amiri", "almarai", "noto-naskh", "ibm-plex-arabic", "markazi"]
+  for (const font of fonts) {
+    await openSavedObituary(page, {
+      ...DENSE_OBITUARY,
+      bodyFontFamily: `var(--font-${font})`,
+      deceased: { ...DENSE_OBITUARY.deceased, photoDataUrl, photoSideBySide: true },
+    })
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      const w = window as unknown as { captured: string }
+      const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!
+      Object.defineProperty(HTMLImageElement.prototype, "src", {
+        ...src,
+        set(value: string) {
+          if (value.startsWith("data:image/svg+xml") && value.includes("foreignObject")) w.captured ??= value
+          src.set!.call(this, value)
+        },
+      })
+    })
+    const download = page.waitForEvent("download")
+    await page.getByRole("button", { name: pngButton }).first().click()
+    await page.getByRole("button", { name: "المتابعة رغم ذلك" }).click({ timeout: 1500 }).catch(() => {})
+    await download
+    const moved = await canvas(page).evaluate((live) => {
+      const { captured } = window as unknown as { captured: string }
+      const svg = new DOMParser().parseFromString(decodeURIComponent(captured.slice(captured.indexOf(",") + 1)), "image/svg+xml")
+      const host = document.createElement("div")
+      host.style.cssText = "position:absolute;top:0;left:0"
+      const copy = document.importNode(svg.querySelector("foreignObject")!.firstElementChild!, true) as HTMLElement
+      host.append(copy)
+      document.body.append(host)
+      for (const el of copy.querySelectorAll<HTMLElement>("p, p *, h1")) {
+        el.style.wordSpacing = `${(parseFloat(el.style.wordSpacing) || 0) + 0.6}px`
+      }
+      const scale = live.getBoundingClientRect().width / (live as HTMLElement).offsetWidth
+      // آخر سطر من كل فئة، مقيساً من أعلى الصفحة: ينزل إن انكسر النص أو انتقلت الفئة.
+      const bottoms = (root: Element, ratio: number) =>
+        [...root.querySelectorAll('[data-edit^="relative:"], p')].map((group) => {
+          const range = document.createRange()
+          range.selectNodeContents(group)
+          return (Math.max(...[...range.getClientRects()].map((r) => r.bottom)) - root.getBoundingClientRect().top) / ratio
+        })
+      const [before, after] = [bottoms(live, scale), bottoms(copy, 1)]
+      host.remove()
+      return before.filter((value, i) => Math.abs(value - after[i]) > 3).length
+    })
+    expect.soft(moved, font).toBe(0)
+  }
 })
