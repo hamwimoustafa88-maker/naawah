@@ -50,8 +50,12 @@ interface EditorState {
   savedIds: string[]
   /** نعوة بقيت محفوظة وحدها لأن اسم الفقيد استُبدل باسم شخص آخر (راجع useObituaryAutosave). */
   keptPrevious: { id: string; name: string } | null
+  /** اسم النعوة التي نُسخت منها الحالية للتو، لرسالة KeptObituaryNotice. */
+  copiedFrom: string | null
   /** يفتح نعوة محفوظة في المحرر — راجع useObituaryAutosave وSavedObituaries.tsx. */
   openObituary: (id: string, data: ObituaryData) => void
+  /** يفتح نسخة مستقلة من نعوة، والأصل يبقى محفوظاً كما هو (للأربعين أو الذكرى السنوية). */
+  openCopy: (data: ObituaryData, sourceName: string) => void
 
   /**
    * معاينة خط عابرة (hover) — منفصلة عمداً عن data.bodyFontFamily/nameStyle.fontFamily
@@ -168,7 +172,7 @@ export function withDefaultDates(data: ObituaryData, dateISO: string = todayISO(
 }
 
 /** هوية نعوة فُتحت أو بدأت للتو. */
-const identity = (id: string = crypto.randomUUID()) => ({ archiveKey: id, mountKey: id, keptPrevious: null })
+const identity = (id: string = crypto.randomUUID()) => ({ archiveKey: id, mountKey: id, keptPrevious: null, copiedFrom: null })
 
 export const useEditorStore = create<EditorState>((set) => ({
   data: createEmptyData(),
@@ -199,7 +203,9 @@ export const useEditorStore = create<EditorState>((set) => ({
   draftSaveFailed: false,
   savedIds: [],
   keptPrevious: null,
+  copiedFrom: null,
   openObituary: (id, data) => set({ data: withAutoRelativesOrder(data), ...identity(id) }),
+  openCopy: (data, sourceName) => set({ data: withAutoRelativesOrder({ ...data, isCopy: true }), ...identity(), copiedFrom: sourceName }),
 
   previewBodyFontFamily: undefined,
   previewNameFontFamily: undefined,

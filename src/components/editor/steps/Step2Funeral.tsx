@@ -15,6 +15,7 @@ import {
 import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
 import { Checkbox, FieldGroup, Input, Select, Textarea } from "@/components/ui/Field"
+import { Button } from "@/components/ui/Button"
 import { Card, CardTitle } from "@/components/ui/Card"
 import type { CondolenceDetails } from "@/lib/obituary/types"
 
@@ -175,9 +176,23 @@ function CondolenceDetailsFields({ title, audience }: { title: string; audience:
   const dates = details ? condolenceDates(data, details) : { first: "", second: "" }
   const weekday = (iso: string) => formatDays([iso], data.format) || undefined
 
+  const { condolencesMenDetails: men, condolencesMen: menNote } = data.funeral
+  const menHasContent = Boolean(menNote?.trim()) || Object.values(men ?? {}).some(Boolean)
+
   return (
     <fieldset data-field={noteKey} className="flex flex-col gap-4 rounded-lg border border-black/20 p-3">
       <legend className="px-1 text-sm font-bold text-foreground">{title}</legend>
+      {audience === "Women" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={!menHasContent}
+          onClick={() => updateFuneral({ condolencesWomenDetails: men && { ...men }, condolencesWomen: menNote })}
+        >
+          نسخ من تعزية الرجال
+        </Button>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <FieldGroup label="اليوم الأول" hint={weekday(dates.first)}>
           <Input type="date" value={dates.first} onChange={(e) => patch({ firstDateISO: e.target.value })} />

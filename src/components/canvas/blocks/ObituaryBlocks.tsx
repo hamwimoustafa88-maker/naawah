@@ -28,6 +28,10 @@ const PAGE_PADDING = "min(3.5em, 56px)"
 const PAGE_PADDING_BOTTOM = "50px"
 
 const FUNERAL_BOX_BORDER = "#4b5563"
+const FUNERAL_BOX_RADIUS_PX = 18
+/** نص المربع يصغر وحده ليأخذ أسطراً أقل (راجع useAutoFit.ts). */
+const funeralBoxFontSize = (em: number) => `calc(${em}em * var(--fit-box, 1))`
+const FUNERAL_BOX_LINE_HEIGHT = "calc(1.6 * var(--fit-tightness, 1))"
 /** تساوي #FAFAFA على الورق الأبيض، وشفافيتها تُبقيها خفيفة على القوالب العاجية. */
 const FUNERAL_BOX_BACKGROUND = "rgb(0 0 0 / 0.02)"
 
@@ -487,7 +491,7 @@ export function ObituaryContent({
                 لبنان (emphasizePrayerLocation): اسم المسجد يُفصل كسطر عريض مستقل بعد
                 جملة الصلاة، بدل دمجه داخلها — راجع funeralSentenceCore/prayerLocationLine
                 في render.ts (funeralSentence نفسها بلا تغيير، تبقى لبقية القوالب). */}
-            <div style={{ fontSize: "1em", fontWeight: funeralBoxWeight, lineHeight: "calc(1.7 * var(--fit-tightness, 1))" }}>
+            <div data-fit-box style={{ fontSize: funeralBoxFontSize(1), fontWeight: funeralBoxWeight, lineHeight: FUNERAL_BOX_LINE_HEIGHT }}>
               {procession && <p data-edit="static:institution" data-edit-field="processionFrom">{procession}</p>}
               {emphasizePrayerLocation ? (
                 <>
@@ -504,7 +508,7 @@ export function ObituaryContent({
 
             {/* ١٠. التعزية */}
             {condolences.length > 0 && (
-              <div style={{ fontSize: "0.95em", fontWeight: funeralBoxWeight, color: tokens.muted, lineHeight: "calc(1.7 * var(--fit-tightness, 1))" }}>
+              <div data-fit-box style={{ fontSize: funeralBoxFontSize(0.95), fontWeight: funeralBoxWeight, color: tokens.muted, lineHeight: FUNERAL_BOX_LINE_HEIGHT }}>
                 {condolences.map((line, i) => <p key={i} data-edit="static:condolences" data-edit-field={condolenceField(line)}>{line}</p>)}
               </div>
             )}
@@ -512,7 +516,7 @@ export function ObituaryContent({
         )
 
         return (funeral.emphasizeFuneralBox ?? true) ? (
-          <div style={{ border: `1px solid ${funeralBoxBorder}`, borderRadius: 6, background: FUNERAL_BOX_BACKGROUND, padding: "0.6em 0.9em", display: "flex", flexDirection: "column", gap: "0.5em" }}>
+          <div style={{ border: `1px solid ${funeralBoxBorder}`, borderRadius: FUNERAL_BOX_RADIUS_PX, background: FUNERAL_BOX_BACKGROUND, padding: "0.6em 0.75em", display: "flex", flexDirection: "column", gap: "0.5em" }}>
             {funeralAndCondolences}
           </div>
         ) : (

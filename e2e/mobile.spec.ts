@@ -325,3 +325,36 @@ test("حذف النعوة المفتوحة لا يعيدها، ولصق نص ش�
   await expect(savedList(page)).toContainText("يوسف اختبار نوري")
   await expect(savedList(page)).not.toContainText("سامر")
 })
+
+test("نسخ نعوة محفوظة يفتح نسخة مستقلة، والأصل يبقى كما هو", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.setViewportSize({ width: 360, height: 740 })
+  await openSavedList(page)
+  await savedList(page).getByRole("button", { name: "نسخ النعوة" }).click()
+  await expect(page.getByText("هذه نسخة من نعوة «الحاج يوسف اختبار نوري»")).toBeVisible()
+  // الرسالة لا تغطي رأس لوحة التعديل: elementFromPoint في وسط زر الإغلاق هو الزر نفسه.
+  await page.waitForTimeout(300)
+  const closeReachable = await sheet(page).getByRole("button", { name: "إغلاق" }).evaluate((button) => {
+    const { left, top, width, height } = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  })
+  expect(closeReachable).toBe(true)
+  await sheet(page).getByRole("button", { name: "الصلاة والدفن" }).click()
+  await sheet(page).locator('[data-field="prayerLocation"] input').fill("مسجد الأربعين")
+  await page.waitForTimeout(400)
+
+  await openSavedList(page)
+  await expect(savedList(page).getByText("نسخة ·")).toHaveCount(1)
+  await savedList(page).getByRole("button", { name: /يوسف اختبار نوري/ }).nth(1).click()
+  await expect(mobileCanvas(page)).toContainText("مسجد الاختبار (الجامعة العربية)")
+  await expect(mobileCanvas(page)).not.toContainText("مسجد الأربعين")
+})
+
+test("Enter يضيف الاسم التالي على الجوال ويبقيه فوق لوحة المفاتيح", async ({ page }) => {
+  await sheet(page).getByRole("button", { name: "ولده" }).click()
+  const names = sheet(page).getByPlaceholder("الاسم", { exact: true })
+  await names.first().fill("خالد")
+  await names.first().press("Enter")
+  await expect(names.nth(1)).toBeFocused()
+  await expect(names.nth(1)).toBeInViewport({ ratio: 1 })
+})

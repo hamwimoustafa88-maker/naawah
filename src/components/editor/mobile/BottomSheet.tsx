@@ -109,6 +109,13 @@ export function BottomSheet({
     }
   }, [open])
 
+  // المساحة فوق لوحة المفاتيح للحقل وحده، فتُخفى رسالة الترويسة أثناء الكتابة (KeptObituaryNotice.tsx).
+  const keyboardOpen = visibleArea !== undefined
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-keyboard-open", keyboardOpen)
+    return () => document.documentElement.removeAttribute("data-keyboard-open")
+  }, [keyboardOpen])
+
   const bodyRef = useRef<HTMLDivElement>(null)
   const visibleHeight = visibleArea?.height
 
@@ -185,7 +192,7 @@ export function BottomSheet({
         onClick={onClose}
       />
       <div
-        className="absolute inset-x-0 bottom-0 flex max-h-[86vh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out"
+        className="absolute inset-x-0 bottom-0 flex max-h-[min(86vh,calc(100dvh-var(--create-header-height,0px)-8px))] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out"
         style={{
           paddingBottom: visibleArea ? 0 : "env(safe-area-inset-bottom)",
           maxHeight: visibleArea ? visibleArea.height - SHEET_TOP_GAP_PX : undefined,

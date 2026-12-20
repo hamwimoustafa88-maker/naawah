@@ -365,3 +365,79 @@ test("صورة الفقيد مع نص كثيف: الصفحة تستقر بلا �
   await nameInput(page).fill("اسم جديد للاختبار")
   await expect(canvas(page)).toContainText("اسم جديد للاختبار", { timeout: 3_000 })
 })
+
+/** نعوة تكبر فيها الصفحة فتنكسر جمل المربع: أماكن طويلة وخط عريض. */
+const LONG_BOX_OBITUARY = {
+  ...DENSE_OBITUARY,
+  bodyFontFamily: "var(--font-tajawal)",
+  funeral: {
+    ...DENSE_OBITUARY.funeral,
+    funeralBoxBold: true,
+    prayerTimeNote: "بعد صلاة العصر",
+    burialLocation: "جبانة الاختبار الاولى (المدافن الجديدة)",
+    condolencesGeneral: "تُقبل التعازي قبل الدفن وبعده في منزل الفقيد بناية الاختبار (المدينة الرياضية) طابق الخامس",
+    condolencesMenDetails: { venue: "مسجد الاختبار", hallName: "قاعة الاختبار الكبيرة", timeNote: "بعد صلاة العصر" },
+  },
+}
+
+test("نص المربع يُصغَّر ليأخذ أسطراً أقل، وزواياه مستديرة، والصفحة تبقى ممتلئة", async ({ page }) => {
+  await openSavedObituary(page, LONG_BOX_OBITUARY)
+  const box = await canvas(page).evaluate((root) => {
+    const content = root.children[1] as HTMLElement
+    const lines = () =>
+      Array.from(root.querySelectorAll<HTMLElement>("[data-fit-box] p")).map((p) => Math.round(p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight)))
+    const fitted = lines()
+    const scale = content.style.getPropertyValue("--fit-box")
+    content.style.setProperty("--fit-box", "1")
+    const unfitted = lines()
+    content.style.setProperty("--fit-box", scale)
+    const funeral = root.querySelector<HTMLElement>("[data-fit-box]")!
+    return { fitted, unfitted, scale: Number(scale), fontPx: parseFloat(getComputedStyle(funeral).fontSize), radius: parseFloat(getComputedStyle(funeral.parentElement!).borderRadius) }
+  })
+  const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0)
+  expect(sum(box.fitted)).toBeLessThan(sum(box.unfitted))
+  expect(box.fontPx).toBeGreaterThanOrEqual(11.9)
+  expect(box.radius).toBeGreaterThanOrEqual(16)
+  const fit = await pageFit(canvas(page))
+  expect(fit.overflowPx).toBeLessThanOrEqual(0)
+  expect(fit.freePx).toBeLessThan(40)
+})
+
+test("Enter بعد اسم القريب يضيف سطراً وينقل المؤشر إليه، ولا يضيف بعد اسم فارغ", async ({ page }) => {
+  await openEditor(page)
+  const names = relativeCard(page, 2).getByPlaceholder("الاسم", { exact: true })
+  await names.first().press("Enter")
+  await expect(names).toHaveCount(1)
+  await names.first().fill("خالد")
+  await names.first().press("Enter")
+  await expect(names).toHaveCount(2)
+  await expect(names.nth(1)).toBeFocused()
+  await page.keyboard.type("وليد")
+  await expect(canvas(page)).toContainText("خالد ووليد")
+  await names.first().press("Enter")
+  await expect(names.nth(1)).toBeFocused()
+  await expect(names).toHaveCount(2)
+})
+
+test("إلغاء زر الزوجة يحذف اسمها من النعوة، وإعادته تسترجعه", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  const card = page.locator('[data-section="relative:brothers"]:visible')
+  const toggle = card.getByRole("switch", { name: "زوجة", exact: true }).first()
+  await expect(canvas(page)).toContainText("رولا العوني")
+  await toggle.click()
+  await expect(canvas(page)).not.toContainText("رولا")
+  await expect(canvas(page)).toContainText("ريم جابر")
+  await toggle.click()
+  await expect(canvas(page)).toContainText("رولا العوني")
+})
+
+test("نسخ تعزية الرجال إلى النساء ثم تعديل المختلف", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.getByRole("checkbox", { name: "نفس المكان للرجال والنساء" }).uncheck()
+  await page.getByRole("button", { name: "نسخ من تعزية الرجال" }).click()
+  const women = page.getByRole("group", { name: "تعزية النساء" })
+  await expect(women.getByLabel("اسم القاعة (اختياري)")).toHaveValue("القاعة الكبرى")
+  await women.getByLabel("اسم القاعة (اختياري)").fill("قاعة النساء")
+  await expect(canvas(page)).toContainText(/للنساء: .*قاعة النساء، مسجد الاختبار/)
+  await expect(canvas(page)).toContainText(/للرجال: .*القاعة الكبرى، مسجد الاختبار/)
+})

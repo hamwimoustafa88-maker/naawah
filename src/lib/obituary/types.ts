@@ -269,6 +269,8 @@ export interface ObituaryData {
   /** رتّب المستخدم الفئات بنفسه بالسحب، فلا يُعاد ترتيبها تلقائياً (راجع withAutoRelativesOrder). */
   relativesOrderManual?: boolean
   format: FormatPrefs
+  /** نسخة من نعوة محفوظة — يميّزها في «النعوات السابقة» عن الأصل بالاسم نفسه. لا يُطبع. */
+  isCopy?: boolean
   templateId: string
   /** تخصيص حرّ لأي من CustomTextKey — إن غاب المفتاح يُستعمل النص المحسوب افتراضياً. */
   customTexts?: Partial<Record<CustomTextKey, string>>

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type KeyboardEvent } from "react"
+import { flushSync } from "react-dom"
 import {
   DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
 } from "@dnd-kit/core"
@@ -20,6 +21,7 @@ import { useEditorStore } from "@/store/editorStore"
 import type { Person, RelativeCategoryKey } from "@/lib/obituary/types"
 import { CustomTextOverride } from "@/components/editor/CustomTextOverride"
 import { HonorificSelect } from "@/components/editor/HonorificSelect"
+import { cn } from "@/lib/utils/cn"
 import { Card, CardTitle } from "@/components/ui/Card"
 import { Button } from "@/components/ui/Button"
 import { Checkbox, Input, Select, Textarea, Toggle } from "@/components/ui/Field"
@@ -55,7 +57,7 @@ function spouseTerms(personGender: Person["gender"]): { gender: Person["gender"]
 }
 
 function PersonRow({
-  groupId, person, fixedGender, isParentsCategory, allowSpouse = true,
+  groupId, person, fixedGender, isParentsCategory, allowSpouse = true, onEnter,
 }: {
   groupId: string
   person: Person
@@ -67,6 +69,7 @@ function PersonRow({
    * حصراً لهاتين الفئتين، فتختفي خانة "زوج/ة" والسطر الثاني بالكامل معها.
    */
   allowSpouse?: boolean
+  onEnter: (personId: string) => void
 }) {
   const updatePerson = useEditorStore((s) => s.updatePerson)
   const removePerson = useEditorStore((s) => s.removePerson)
@@ -76,10 +79,33 @@ function PersonRow({
   const hints = isParentsCategory ? parentHints(person.gender) : undefined
   const spouse = spouseTerms(person.gender)
 
-  // السطر الثاني (لقب/اسم الزوج/ة) مطويّ افتراضياً — تخفيفاً للتفاصيل الظاهرة دفعة
-  // واحدة لكل قريب. يبدأ مفتوحاً فقط إن كانت بيانات زوج/ة محفوظة سلفاً (بيانات
-  // مستوردة أو مُدخَلة قبل هذا التعديل)؛ إلغاء التفعيل يطوي السطر فقط ولا يمسح قيمه.
-  const [showSpouse, setShowSpouse] = useState(allowSpouse && Boolean(person.spouseName || person.spouseHonorific))
+  // السطر الثاني (لقب/اسم الزوج/ة) مطويّ افتراضياً تخفيفاً للتفاصيل، وظاهر دائماً ما دام
+  // فيه ما يُطبع (ولو أعاده زر التراجع). إلغاء الزر يحذفه من النعوة، وإعادته تسترجع ما حُذف.
+  const [spouseOpened, setSpouseOpened] = useState(Boolean(person.spouseName || person.spouseHonorific))
+  const [removedSpouse, setRemovedSpouse] = useState<Partial<Person>>({})
+  const showSpouse = spouseOpened || Boolean(person.spouseName || person.spouseHonorific)
+
+  const toggleSpouse = (open: boolean) => {
+    setSpouseOpened(open)
+    if (open) {
+      patch({ ...removedSpouse, spouseHonorific: honorificForGender(removedSpouse.spouseHonorific, spouse.gender) })
+      return
+    }
+    const { spouseName, spouseHonorific, spouseIsDeceased, widowStyle } = person
+    setRemovedSpouse({ spouseName, spouseHonorific, spouseIsDeceased, widowStyle })
+    patch({ spouseName: undefined, spouseHonorific: undefined, spouseIsDeceased: undefined, widowStyle: undefined })
+  }
+
+  // isComposing: Enter يؤكّد اقتراح لوحة المفاتيح أولاً. وenterKeyHint="enter" لأن زر
+  // «التالي» على أندرويد ينقل التركيز بنفسه ولا يرسل Enter.
+  const enterProps = {
+    enterKeyHint: "enter" as const,
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+      e.preventDefault()
+      onEnter(person.id)
+    },
+  }
 
   const setGender = (gender: Person["gender"]) =>
     patch({
@@ -107,7 +133,7 @@ function PersonRow({
           className="w-28 shrink-0"
           customClassName="w-24 min-w-24"
         />
-        <Input placeholder={hints?.name ?? "الاسم"} value={person.name} onChange={(e) => patch({ name: e.target.value })} className="min-w-32 flex-1" />
+        <Input placeholder={hints?.name ?? "الاسم"} value={person.name} onChange={(e) => patch({ name: e.target.value })} className="min-w-32 flex-1" data-person-name={person.id} {...enterProps} />
         {/* محدِّد الجنس يظهر فقط في الفئات المختلطة — فئة ثابتة الجنس (بناته مثلاً) لا تحتاجه.
             "الوالدين" مستثناة أيضاً بطلب صريح رغم كونها فئة مختلطة تقنياً — عضواها الاثنان
             محسومان دائماً (أب ذكر/أم أنثى) عند الإنشاء، فلا داعي لمحدِّد جنس ظاهر. */}
@@ -119,7 +145,7 @@ function PersonRow({
         )}
         <Toggle label={deceasedWordFor(person.gender)} checked={person.isDeceased} onChange={(checked) => patch({ isDeceased: checked })} className="shrink-0" />
         {allowSpouse && (
-          <Toggle label={spouse.noun} checked={showSpouse} onChange={setShowSpouse} className="shrink-0" />
+          <Toggle label={spouse.noun} checked={showSpouse} onChange={toggleSpouse} className="shrink-0" />
         )}
         <button type="button" onClick={() => removePerson(groupId, person.id)} aria-label="حذف الاسم" title="حذف الاسم" className="shrink-0 text-black/50 hover:text-red-600">
           <Trash2 size={16} />
@@ -139,8 +165,12 @@ function PersonRow({
           <Input
             placeholder={hints?.spouse ?? `اسم ${spouse.noun} (اختياري)`}
             value={person.spouseName ?? ""}
-            onChange={(e) => patch({ spouseName: e.target.value || undefined })}
+            onChange={(e) => {
+              setSpouseOpened(true)
+              patch({ spouseName: e.target.value || undefined })
+            }}
             className="min-w-32 flex-1"
+            {...enterProps}
           />
           <Toggle label={`${spouse.noun} ${spouse.deceasedWord}`} checked={person.spouseIsDeceased ?? false} onChange={(checked) => patch({ spouseIsDeceased: checked })} className="shrink-0" />
           {person.gender === "female" && person.spouseIsDeceased && (
@@ -272,6 +302,10 @@ function BulkNamesBox({ groupId, onDone }: { groupId: string; onDone: () => void
   )
 }
 
+function EnterHint({ className }: { className?: string }) {
+  return <p className={cn("text-xs text-black/65", className)}>اضغط Enter (⏎) بعد الاسم لإضافة اسم آخر.</p>
+}
+
 export function GroupCard({ groupId }: { groupId: string }) {
   const group = useEditorStore((s) => s.data.relatives.find((g) => g.id === groupId))
   const deceasedGender = useEditorStore((s) => s.data.deceased.gender)
@@ -288,6 +322,22 @@ export function GroupCard({ groupId }: { groupId: string }) {
   const fixedGender = FIXED_GENDER_BY_CATEGORY[group.categoryKey]
   const hasBothParents =
     group.categoryKey === "parents" && group.members.some((m) => m.gender === "male") && group.members.some((m) => m.gender === "female")
+
+  const canAddByEnter = group.categoryKey !== "parents" && group.categoryKey !== "husband"
+
+  /** Enter بعد اسم: ينتقل إلى الاسم التالي، أو يضيف اسماً جديداً بعد الأخير. */
+  const focusNextName = (personId: string) => {
+    const index = group.members.findIndex((m) => m.id === personId)
+    let next = group.members[index + 1]
+    if (!next) {
+      if (!canAddByEnter || !group.members[index]?.name.trim()) return
+      // متزامن: الجوال لا يُبقي لوحة المفاتيح مفتوحة إلا إن انتقل التركيز داخل حدث المستخدم نفسه.
+      flushSync(() => addPerson(groupId))
+      next = useEditorStore.getState().data.relatives.find((g) => g.id === groupId)!.members.at(-1)!
+    }
+    const inputs = document.querySelectorAll<HTMLInputElement>(`[data-person-name="${next.id}"]`)
+    Array.from(inputs).find((input) => input.getClientRects().length > 0)?.focus()
+  }
 
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e
@@ -391,11 +441,15 @@ export function GroupCard({ groupId }: { groupId: string }) {
                 fixedGender={fixedGender}
                 isParentsCategory={group.categoryKey === "parents"}
                 allowSpouse={group.categoryKey !== "wives" && group.categoryKey !== "husband"}
+                onEnter={focusNextName}
               />
             ))}
           </div>
         </SortableContext>
       </DndContext>
+
+      {/* على سطح المكتب يظهر التلميح مرة واحدة فوق كل الفئات (Step3Relatives). */}
+      {canAddByEnter && <EnterHint className="mt-2 lg:hidden" />}
     </Card>
   )
 }
@@ -424,6 +478,7 @@ export function Step3Relatives() {
 
   return (
     <div data-section="relatives" className="flex flex-col gap-3">
+      <EnterHint />
       {/* id ثابت — نفس سبب id على DndContext داخل GroupCard أعلاه (تفادي عدّاد
           aria-describedby المُولِّد لعطل hydration mismatch). نسخة واحدة هنا فقط
           (لا تتكرر لكل فئة)، فسلسلة حرفية ثابتة تكفي بلا اشتقاق من أي شيء. */}

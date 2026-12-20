@@ -19,7 +19,7 @@
 // الشيت بدل تنفيذ الزر — عطل حقيقي صادفناه (بلاغ: "زر إعدادات النصوص لا يعمل").
 // رفع الترويسة لموضع positioned بز-إندكس أعلى من الشيت (٦٠ > ٥٠) يبقيها فوقه دائماً.
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Download, FileJson, FileText, Loader2, Plus, Redo2, Share2, Undo2, Upload } from "lucide-react"
 import { isBlankObituary } from "@/lib/drafts/useObituaryAutosave"
 import { useEditorStore } from "@/store/editorStore"
@@ -77,13 +77,25 @@ export function CreateHeader() {
     }
   }
 
+  // لوحة الجوال (BottomSheet.tsx) تقف تحت الترويسة، وارتفاعها يزيد حين تظهر رسالة KeptObituaryNotice.
+  const headerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--create-header-height", `${header.offsetHeight}px`)
+    })
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
+
   const iconButtonClass =
     "inline-flex h-9 w-9 items-center justify-center rounded-full border border-(--home-border) text-(--home-fg) transition-colors hover:bg-(--home-bg) disabled:opacity-40 disabled:pointer-events-none"
   // على الجوال تظهر هذه الأزرار بنصوصها تحت المعاينة (ExportActions في MobileEditorView).
   const exportButtonClass = cn(iconButtonClass, "hidden lg:inline-flex")
 
   return (
-    <div className="home-scope relative z-60 border-b border-(--home-border) bg-(--home-surface)">
+    <div ref={headerRef} className="home-scope relative z-60 border-b border-(--home-border) bg-(--home-surface)">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3">
         <BrandLogo wordmarkClassName="hidden sm:inline" />
 

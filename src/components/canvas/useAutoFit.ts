@@ -12,6 +12,9 @@
 // ١) تصغير الخط حتى الحد المفضّل (١٢px).
 // ٢) تضييق تباعد الأسطر والفقرات (--fit-tightness) والخط ثابت على ١٢px.
 // ٣) ملاذ أخير: تصغير الخط حتى ١٠px، فهو أفضل من صفحة مقصوصة الأسفل.
+//
+// وأخيراً نص مربع الجنازة والتعزية (--fit-box): تكبير الصفحة يكسر جمله إلى أسطر أكثر،
+// فيُصغَّر وحده بالقدر الذي ينقص أسطره، ولا يُمسّ إن كان التصغير لا يوفّر سطراً.
 
 import { useLayoutEffect, useRef, useState } from "react"
 
@@ -31,6 +34,9 @@ const MIN_TIGHTNESS = 0.7
 const MAX_GROW_SCALE = 1.5 // ٢٤px — أكبر خط مقبول للنعوة القصيرة
 const BASE_SPREAD = 1
 const MAX_SPREAD = 3
+
+/** أصغر حجم لنص المربع نسبةً لبقية النص، وبلا نزول تحت الحد المفضّل (١٢px). */
+const MIN_BOX_SCALE = 0.8
 
 /** الصورة تصغر مع النص حتى ٦٠٪ من حجمها، ولا تكبر معه: حجمها يتحكّم به المستخدم. */
 const MIN_PHOTO_SCALE = 0.6
@@ -90,6 +96,22 @@ export function useAutoFit(deps: unknown[], grow: boolean) {
       return lo
     }
 
+    const setBoxScale = (scale: number) => content.style.setProperty("--fit-box", String(scale))
+
+    /** يصغّر نص المربع إلى أكبر حجم يعطي أقل عدد أسطر ممكن، ويعيد true إن صغّره. */
+    const condenseBox = (fontScale: number): boolean => {
+      const paragraphs = Array.from(content.querySelectorAll<HTMLElement>("[data-fit-box] p"))
+      const lineCountAt = (scale: number) => {
+        setBoxScale(scale)
+        return paragraphs.reduce((sum, p) => sum + Math.round(p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight)), 0)
+      }
+      const minScale = Math.min(Math.max(MIN_BOX_SCALE, SOFT_MIN_SCALE / fontScale), 1)
+      const fewest = lineCountAt(minScale)
+      if (lineCountAt(1) <= fewest) return false
+      setBoxScale(largestFitting(minScale, 1, (scale) => lineCountAt(scale) <= fewest))
+      return true
+    }
+
     const measure = (fitsAtBase: boolean): [fontScale: number, tightness: number, spread: number] => {
       if (fitsAtBase) {
         if (!grow) return [MAX_SCALE, MAX_TIGHTNESS, BASE_SPREAD]
@@ -106,6 +128,7 @@ export function useAutoFit(deps: unknown[], grow: boolean) {
     }
 
     const fit = () => {
+      setBoxScale(1)
       // النسخة المخفية: كل قيمة "تناسب" فيها خطأً، فتبقى على الحجم العادي.
       if (container.clientHeight === 0) {
         fits(MAX_SCALE, MAX_TIGHTNESS)
@@ -124,6 +147,8 @@ export function useAutoFit(deps: unknown[], grow: boolean) {
         return
       }
       const best = measure(fitsAtBase)
+      fits(...best)
+      if (condenseBox(best[0]) && grow) best[2] = largestFitting(best[2], MAX_SPREAD, (s) => fits(best[0], best[1], s))
       // آخر تكرار في البحث قد يكون اختبر قيمة لا تناسب، فتُثبَّت النتيجة نفسها في الصفحة.
       const overflow = !fits(...best)
       setResult((r) => (r && r.scale === best[0] && r.overflow === overflow ? r : { scale: best[0], overflow }))

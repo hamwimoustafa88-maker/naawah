@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react"
+import { Check, Copy, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react"
 import { deleteSavedObituary, listSavedObituaries, type SavedObituary } from "@/lib/drafts/savedObituaries"
 import { deceasedNameLine } from "@/lib/obituary/render"
 import { useEditorStore } from "@/store/editorStore"
@@ -14,6 +14,7 @@ export const HEADER_LABEL_BUTTON_CLASS =
 export function SavedObituaries() {
   const archiveKey = useEditorStore((s) => s.archiveKey)
   const openObituary = useEditorStore((s) => s.openObituary)
+  const openCopy = useEditorStore((s) => s.openCopy)
   const reset = useEditorStore((s) => s.reset)
   const savedCount = useEditorStore((s) => s.savedIds.length)
   const [items, setItems] = useState<SavedObituary[] | null>(null)
@@ -55,6 +56,13 @@ export function SavedObituaries() {
 
   const handleOpen = (item: SavedObituary) => {
     if (item.id !== archiveKey) openObituary(item.id, item.data)
+    close()
+  }
+
+  const handleCopy = (item: SavedObituary) => {
+    // المفتوحة الآن قد تحمل تعديلاً أحدث من المحفوظ.
+    const data = item.id === archiveKey ? useEditorStore.getState().data : item.data
+    openCopy(data, deceasedNameLine(data.deceased) || "بدون اسم")
     close()
   }
 
@@ -134,11 +142,21 @@ export function SavedObituaries() {
                         {deceasedNameLine(item.data.deceased) || "نعوة بدون اسم"}
                       </span>
                       <span className="block text-xs text-black/65">
+                        {item.data.isCopy && "نسخة · "}
                         {item.id === archiveKey
                           ? "مفتوحة الآن"
                           : new Date(item.lastUsedAt).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" })}
                       </span>
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(item)}
+                    aria-label="نسخ النعوة"
+                    title="نسخ النعوة، مثلاً للأربعين أو الذكرى السنوية"
+                    className="flex h-11 w-9 shrink-0 items-center justify-center text-black/50 hover:text-accent"
+                  >
+                    <Copy size={16} />
                   </button>
                   <button
                     type="button"
@@ -165,7 +183,7 @@ export function SavedObituaries() {
             </div>
 
             <p className="text-xs leading-relaxed text-black/65">
-              اضغط على الاسم لفتح النعوة وتعديلها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
+              اضغط على الاسم لفتح النعوة وتعديلها، أو على زر النسخ لإعداد نعوة الأربعين أو الذكرى السنوية بالبيانات نفسها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
             </p>
           </div>
         </div>
