@@ -193,6 +193,11 @@ describe("relativeCategoryLabel — صيغة المفرد عند عضو واحد
   it("أرملتان ← تبقى أرامله (صيغة الجمع)", () => {
     expect(relativeCategoryLabel("wives", "male", [female("w1"), female("w2")])).toBe("أرامله")
   })
+  it("زوجة متوفاة قبله ليست أرملته", () => {
+    const deceased = (id: string): Person => ({ ...female(id), isDeceased: true })
+    expect(relativeCategoryLabel("wives", "male", [deceased("w1")])).toBe("زوجته")
+    expect(relativeCategoryLabel("wives", "male", [deceased("w1"), female("w2")])).toBe("زوجاته")
+  })
   it("ابن واحد ← ولده لا أولاده", () => {
     expect(relativeCategoryLabel("sons", "male", [male("s1")])).toBe("ولده")
   })
@@ -318,6 +323,37 @@ describe("visibleRelativeGroups — الفئات المرتبطة بجنس ال�
 
   it("تبقى الفئة مطبوعة لفقيد ذكر", () => {
     expect(relativesBlocks(withGroup("male")).map((b) => b.label)).toEqual(["أرملته"])
+  })
+})
+
+describe("الأماكن المكتوبة مع حرف الجر أو بمسافات فقط", () => {
+  const withFuneral = (funeral: Partial<FuneralInfo>, deathPlaceNote?: string): ObituaryData => ({
+    deceased: {
+      gender: "male", name: "فلان", deathDateISO: "", hijriOffsetDays: 0, country: "لبنان", hasBasmala: false, hasInnaLillah: false,
+      showDeathInfo: true, deathPlaceNote,
+    },
+    funeral: { prayerLocation: "", ...funeral },
+    format: { numerals: "arabic-indic", months: "levantine", dateOrder: "hijri-first" },
+    templateId: "modern-minimal",
+    relatives: [],
+  })
+
+  it("لا يتكرر حرف الجر", () => {
+    const data = withFuneral({ prayerLocation: "في مسجد النور", burialLocation: " في جبانة البلدة ", processionFrom: "من منزله" }, "في بيروت")
+    expect(funeralSentence(data)).toBe("سيصلى على جثمانه الطاهر في مسجد النور، ويوارى الثرى في جبانة البلدة")
+    expect(processionLine(data)).toBe("سيُشيَّع الجثمان من منزله")
+    expect(identityLine(data.deceased)).toBe("المتوفى في بيروت")
+  })
+
+  it("اسم يبدأ بحرف الفاء والياء يبقى كما هو", () => {
+    expect(funeralSentence(withFuneral({ prayerLocation: "فيحاء الشام" }))).toContain("في فيحاء الشام")
+  })
+
+  it("المسافات وحدها لا تُطبع", () => {
+    const data = withFuneral({ prayerLocation: "  ", burialLocation: " ", condolencesGeneral: " " }, "  ")
+    expect(funeralSentence(data)).toBe("سيصلى على جثمانه الطاهر")
+    expect(identityLine(data.deceased)).toBeNull()
+    expect(condolenceLines(data)).toEqual([])
   })
 })
 

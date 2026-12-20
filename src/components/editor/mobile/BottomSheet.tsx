@@ -213,14 +213,14 @@ export function BottomSheet({
         </div>
         <div className="flex shrink-0 items-center justify-between border-b border-black/20 px-4 py-3">
           {onBack ? (
-            <button type="button" onClick={onBack} aria-label="رجوع" className="text-black/70 hover:text-black/80">
+            <button type="button" onClick={onBack} aria-label="رجوع" className="-m-3 p-3 text-black/70 hover:text-black/80">
               <ChevronRight size={20} />
             </button>
           ) : (
             <span className="w-5" />
           )}
           <p className="text-sm font-bold text-foreground">{title}</p>
-          <button type="button" onClick={onClose} aria-label="إغلاق" className="text-black/70 hover:text-black/80">
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="-m-3 p-3 text-black/70 hover:text-black/80">
             <X size={20} />
           </button>
         </div>

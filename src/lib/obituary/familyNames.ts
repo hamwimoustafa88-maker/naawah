@@ -1,7 +1,7 @@
 // استخراج اسم العائلة من اسم كامل، مع دعم العائلات المركّبة من كلمتين.
 
 /** تقارن بلا اعتبار لاختلافات الكتابة الشائعة: أبو/ابو، طعمة/طعمه، موسى/موسي. */
-function normalize(text: string): string {
+export function foldSpelling(text: string): string {
   return text.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
 }
 
@@ -18,13 +18,13 @@ const KNOWN_COMPOUND_FAMILIES = new Set(
     "السيد أحمد", "السيد قاسم", "السيد حسن",
     "ابن خلدون", "بني طعمه",
     "محمد علي", "حيدر أحمد", "حسين علي", "قره علي", "قره بيت", "باشا العلي",
-  ].map(normalize)
+  ].map(foldSpelling)
 )
 
 /** اسم العائلة من كلمات الاسم الكامل، أو "" إن لم يتضمّن الاسم عائلة واضحة. */
 export function surnameFromWords(words: string[]): string {
   if (words.length < 2) return ""
-  const [first, last] = words.slice(-2).map(normalize)
+  const [first, last] = words.slice(-2).map(foldSpelling)
   const lastTwo = words.slice(-2).join(" ")
 
   if (COMPOUND_FIRST_WORDS.has(first) || COMPOUND_LAST_WORDS.has(last)) {

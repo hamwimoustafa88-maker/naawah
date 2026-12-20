@@ -441,3 +441,84 @@ test("نسخ تعزية الرجال إلى النساء ثم تعديل الم�
   await expect(canvas(page)).toContainText(/للنساء: .*قاعة النساء، مسجد الاختبار/)
   await expect(canvas(page)).toContainText(/للرجال: .*القاعة الكبرى، مسجد الاختبار/)
 })
+
+test("النقرة الأولى بعد كتابة اسم شخص آخر لا تضيع مع ظهور الرسالة", async ({ page }) => {
+  await openEditor(page)
+  await nameInput(page).fill("محمود اختبار شهاب")
+  await prayerInput(page).click()
+  await nameInput(page).fill("هدى تجربة درويش")
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const female = page.getByRole("button", { name: "أنثى", exact: true }).locator("visible=true").first()
+  const before = (await female.boundingBox())!
+  // نقرة بشرية: بين الضغط والإفلات وقت يكفي لإعادة الرسم.
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(90)
+  await page.mouse.up()
+  await expect(page.getByRole("button", { name: "هذا تصحيح للاسم فقط" })).toBeVisible()
+  await expect(canvas(page)).toContainText("جثمانها")
+})
+
+test("«نعوة جديدة» مباشرة بعد كتابة اسم شخص آخر تُبقي النعوتين", async ({ page }) => {
+  await openEditor(page)
+  await nameInput(page).fill("محمود اختبار شهاب")
+  await prayerInput(page).click()
+  await nameInput(page).fill("خالد تجربة درويش")
+  await page.waitForTimeout(400)
+  await page.getByRole("button", { name: "نعوة جديدة" }).click()
+  await page.getByRole("button", { name: "النعوات السابقة" }).click()
+  await expect(page.getByText("محمود اختبار شهاب").first()).toBeVisible()
+  await expect(page.getByText("خالد تجربة درويش").first()).toBeVisible()
+})
+
+test("العودة إلى تبويب قديم تعرض ما عُدّل في التبويب الأحدث", async ({ page, context }) => {
+  await openEditor(page)
+  await nameInput(page).fill("محمود اختبار شهاب")
+  await page.waitForTimeout(500)
+  const newer = await context.newPage()
+  await openEditor(newer)
+  await prayerInput(newer).fill("مسجد التبويب الأحدث")
+  await newer.waitForTimeout(500)
+  // التبويبات في Playwright ظاهرة كلها دائماً، فيُحاكى حدث العودة.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect(prayerInput(page)).toHaveValue("مسجد التبويب الأحدث")
+  await expect(nameInput(page)).toHaveValue("محمود اختبار شهاب")
+})
+
+test("البحث عن بلد الأصل لا يتأثر بالهمزات، والاختيار يمكن مسحه", async ({ page }) => {
+  await openEditor(page)
+  const section = page.locator('[data-section="static:birth-info"]:visible')
+  await section.getByRole("checkbox").first().check()
+  await section.locator("button:has(svg)").last().click()
+  await page.getByPlaceholder("ابحث عن دولة…").locator("visible=true").fill("الامارات")
+  await section.getByRole("button", { name: /الإمارات/ }).click()
+  await expect(canvas(page)).toContainText("من مواليد الإمارات")
+  await section.getByRole("button", { name: /الإمارات/ }).click()
+  await section.getByRole("button", { name: "بلا تحديد" }).click()
+  await expect(canvas(page)).not.toContainText("من مواليد")
+})
+
+test("اللقب يُطبع تحت الاسم بخط أصغر، ومع الصورة الجانبية يبقى سطر الوفاة تحت الاسم", async ({ page }) => {
+  const photoDataUrl = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  await openSavedObituary(page, { ...DENSE_OBITUARY, deceased: { ...DENSE_OBITUARY.deceased, photoDataUrl, photoSideBySide: true } })
+  await page.locator('[data-field="nickname"]:visible input').fill("أبو سالم")
+  const block = (field: string) => canvas(page).locator(`[data-edit-field="${field}"]`)
+  const nickname = block("nickname")
+  await expect(nickname).toHaveText("أبو سالم")
+  await page.waitForTimeout(500)
+
+  const fontSize = (field: string) => block(field).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(await fontSize("nickname")).toBeLessThan((await fontSize("name")) * 0.7)
+  const [name, nick, death, photo] = await Promise.all(
+    [block("name"), nickname, block("deathDate"), canvas(page).locator('[data-edit="static:photo"]')].map(async (el) => (await el.boundingBox())!)
+  )
+  expect(nick.y).toBeGreaterThanOrEqual(name.y + name.height - 1)
+  expect(death.y).toBeGreaterThanOrEqual(nick.y + nick.height - 1)
+  // الصورة إلى اليسار، وسطر الوفاة بجانبها لا تحتها.
+  expect(death.x).toBeGreaterThanOrEqual(photo.x + photo.width)
+  expect(death.y).toBeLessThan(photo.y + photo.height)
+  expect((await pageFit(canvas(page))).overflowPx).toBeLessThanOrEqual(0)
+
+  await nickname.click()
+  await expect(page.locator('[data-field="nickname"]:visible input')).toBeFocused()
+})

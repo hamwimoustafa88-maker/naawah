@@ -78,6 +78,11 @@ export function IdentityFields() {
           <Input value={deceased.name} onChange={(e) => update({ name: e.target.value })} placeholder="محمود محمد شهاب" />
         </FieldGroup>
       </div>
+      <div className="col-span-2">
+        <FieldGroup field="nickname" label="اللقب تحت الاسم (اختياري)" hint="يُطبع تحت الاسم مباشرة بخط أصغر">
+          <Input value={deceased.nickname ?? ""} onChange={(e) => update({ nickname: e.target.value || undefined })} placeholder="أبو محمد" />
+        </FieldGroup>
+      </div>
       {/* حقل "العائلات" اليدوي انتقل من هنا — صار مُشتقّاً تلقائياً من أسماء
           الأقارب المُدخَلين في (٣. الأقارب)، فظهر هناك (FamiliesField في
           Step3Relatives.tsx) لا هنا. راجع defaultFamiliesLine في render.ts. */}

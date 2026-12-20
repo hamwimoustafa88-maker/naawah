@@ -61,6 +61,9 @@ function relativeLabelTargetLen(labels: string[]): number {
   return Math.max(RELATIVE_LABEL_MIN_TARGET_LEN, longest + RELATIVE_LABEL_EXTRA_PAD)
 }
 
+/** حجم اللقب نسبة إلى اسم الفقيد. */
+const NICKNAME_SCALE = 0.55
+
 /** أقصى عدد فئات وحروف في السطر الواحد لكل كثافة — الفئة الأطول من ذلك تأخذ سطرها وحدها. */
 const RELATIVES_ROW_LIMITS: Record<RelativesDensity, { groups: number; chars: number }> = {
   stacked: { groups: 1, chars: 0 },
@@ -158,6 +161,7 @@ export function ObituaryContent({
   // Calligraphy.tsx (customText prop) وStep1Deceased.tsx (خيار "نص مخصص").
   const isCustomTopText = deceased.quranVerseId === "custom"
   const verse = deceased.quranVerseId && !isCustomTopText ? QURAN_VERSES.find((v) => v.id === deceased.quranVerseId) : undefined
+  const institutionHeader = funeral.institutionHeader?.trim()
   const hasTopVerseContent = Boolean(verse) || (isCustomTopText && Boolean(deceased.customTopText?.trim()))
   /** تكبير افتراضي للنص المخصّص — بلا هذا يبدو صغيراً جداً مقارنة بالمخطوطات
    * المرسومة يدوياً (نفس سبب liveTextFontSizeEm الخاص بآية "نفس مطمئنة"). */
@@ -200,6 +204,50 @@ export function ObituaryContent({
   const marhoomEdit = deceased.name.trim() ? { "data-edit": "static:marhoom" } : { "data-edit": "static:identity", "data-edit-field": "name" }
   // الحدّ الرمادي الغامق يختفي على الخلفية السوداء لليلي الفخم، فيأخذ لون النص الثانوي.
   const funeralBoxBorder = template.calligraphyInvert ? tokens.muted : FUNERAL_BOX_BORDER
+
+  /** اللقب بخط أصغر ملاصق للاسم، فلا يبتعد عنه حين يوزّع auto-fit الفراغ بين الكتل. */
+  const nameBlock = (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.2em" }}>
+      <NameTag
+        data-edit="static:identity"
+        data-edit-field="name"
+        style={{
+          fontFamily: nameFontFamily,
+          fontSize: `${nameSizeEm}em`,
+          fontWeight: nameBold ? 700 : 500,
+          lineHeight: 1.25,
+          margin: 0,
+          ...(nameLayout === "badge"
+            ? { border: `2px solid ${tokens.accent}`, borderRadius: "9999px", padding: "0.3em 1em" }
+            : {}),
+        }}
+      >
+        {divider && nameLayout === "plain" ? `${divider} ${deceasedNameLine(deceased)} ${divider}` : deceasedNameLine(deceased)}
+      </NameTag>
+      {deceased.nickname?.trim() && (
+        <p
+          data-edit="static:identity"
+          data-edit-field="nickname"
+          style={{ margin: 0, fontFamily: nameFontFamily, fontSize: `${nameSizeEm * NICKNAME_SCALE}em`, fontWeight: nameBold ? 700 : 500, lineHeight: 1.3 }}
+        >
+          {deceased.nickname}
+        </p>
+      )}
+    </div>
+  )
+  // سطر الهوية ومعلومات الميلاد تحت الاسم دائماً، حتى حين تكون الصورة جانبية (بطلب صريح).
+  const identityBlock = (
+    <>
+      {(identity.spouse || identity.deathInfo) && (
+        <p style={{ margin: 0, fontSize: "1.05em" }}>
+          {identity.spouse && <span data-edit="static:spouse" data-edit-field="spouseName">{identity.spouse}</span>}
+          {identity.spouse && identity.deathInfo && "، "}
+          {identity.deathInfo && <span data-edit="static:death-date" data-edit-field="deathDate">{identity.deathInfo}</span>}
+        </p>
+      )}
+      {birthInfo && <p data-edit="static:birth-info" style={{ margin: 0, fontSize: "0.9em", color: tokens.muted }}>{birthInfo}</p>}
+    </>
+  )
 
   return (
     <div
@@ -244,12 +292,12 @@ export function ObituaryContent({
           يُرسم يميناً مع dir="rtl")، والمخطوطة مصغّرة في الزاوية اليسرى بجانبها،
           بدل التتابع الرأسي المتوسِّط المعتاد في بقية القوالب. */}
       {quranPlacement === "corner" ? (
-        (hasTopVerseContent || funeral.institutionHeader) && (
+        (hasTopVerseContent || institutionHeader) && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "0.75em" }}>
             <div style={{ flex: "1 1 auto", textAlign: "right" }}>
-              {funeral.institutionHeader && (
+              {institutionHeader && (
                 <p data-edit="static:institution" data-edit-field="institutionHeader" style={{ margin: 0, fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
-                  {funeral.institutionHeader}
+                  {institutionHeader}
                 </p>
               )}
             </div>
@@ -307,9 +355,9 @@ export function ObituaryContent({
           {/* الجهة الناعية — بين المخطوطة العلوية وجملة النعي. حجم مكبَّر درجة عن سائر
               النص (1.15em) بطلب صريح، وخط عريض افتراضياً (institutionHeaderBold ??
               true) قابل للإلغاء من (٢. الجنازة والتعزية). */}
-          {funeral.institutionHeader && (
+          {institutionHeader && (
             <p data-edit="static:institution" data-edit-field="institutionHeader" style={{ fontSize: "1.15em", fontWeight: (funeral.institutionHeaderBold ?? true) ? 700 : 400, color: tokens.muted }}>
-              {funeral.institutionHeader}
+              {institutionHeader}
             </p>
           )}
         </>
@@ -341,22 +389,8 @@ export function ObituaryContent({
           >
             <p data-edit="static:custom-texts" data-edit-field="mourningLine" style={{ margin: 0, fontSize: "1.05em", lineHeight: "calc(1.6 * var(--fit-tightness, 1))" }}>{mourningLine(data)}</p>
             {marhoomText && <p {...marhoomEdit} style={{ margin: 0, fontSize: `${marhoomFontSizeEm}em`, fontWeight: 700 }}>{marhoomText}</p>}
-            <NameTag
-              data-edit="static:identity"
-              data-edit-field="name"
-              style={{
-                fontFamily: nameFontFamily,
-                fontSize: `${nameSizeEm}em`,
-                fontWeight: nameBold ? 700 : 500,
-                lineHeight: 1.25,
-                margin: 0,
-                ...(nameLayout === "badge"
-                  ? { border: `2px solid ${tokens.accent}`, borderRadius: "9999px", padding: "0.3em 1em", display: "inline-block" }
-                  : {}),
-              }}
-            >
-              {divider && nameLayout === "plain" ? `${divider} ${deceasedNameLine(deceased)} ${divider}` : deceasedNameLine(deceased)}
-            </NameTag>
+            {nameBlock}
+            {identityBlock}
           </div>
           <DeceasedPhoto
             photoDataUrl={deceased.photoDataUrl}
@@ -385,34 +419,10 @@ export function ObituaryContent({
           )}
 
           {/* ٦. اسم الفقيد — أكبر عنصر وأوضحه في الصفحة، بخط/حجم قابلين للتخصيص من الإعدادات */}
-          <NameTag
-            data-edit="static:identity"
-            data-edit-field="name"
-            style={{
-              fontFamily: nameFontFamily,
-              fontSize: `${nameSizeEm}em`,
-              fontWeight: nameBold ? 700 : 500,
-              lineHeight: 1.25,
-              margin: 0,
-              ...(nameLayout === "badge"
-                ? { border: `2px solid ${tokens.accent}`, borderRadius: "9999px", padding: "0.3em 1em", display: "inline-block", marginInline: "auto" }
-                : {}),
-            }}
-          >
-            {divider && nameLayout === "plain" ? `${divider} ${deceasedNameLine(deceased)} ${divider}` : deceasedNameLine(deceased)}
-          </NameTag>
+          {nameBlock}
+          {identityBlock}
         </>
       )}
-
-      {/* ٧. سطر الهوية + معلومات الميلاد */}
-      {(identity.spouse || identity.deathInfo) && (
-        <p style={{ fontSize: "1.05em" }}>
-          {identity.spouse && <span data-edit="static:spouse" data-edit-field="spouseName">{identity.spouse}</span>}
-          {identity.spouse && identity.deathInfo && "، "}
-          {identity.deathInfo && <span data-edit="static:death-date" data-edit-field="deathDate">{identity.deathInfo}</span>}
-        </p>
-      )}
-      {birthInfo && <p data-edit="static:birth-info" style={{ fontSize: "0.9em", color: tokens.muted }}>{birthInfo}</p>}
 
       {/* ٨. كتلة الأقارب. طرابلس وشمال لبنان (justified-lines): سلوك ثابت بصرف
           النظر عن الكثافة — كل فئة سطر مستقل (أسلوب تنضيد صحف تقليدي مقصود).
@@ -524,7 +534,7 @@ export function ObituaryContent({
         )
       })()}
 
-      {funeral.extraNotes && <p data-edit="static:condolences" data-edit-field="extraNotes" style={{ fontSize: "0.9em", color: tokens.muted }}>{funeral.extraNotes}</p>}
+      {funeral.extraNotes?.trim() && <p data-edit="static:condolences" data-edit-field="extraNotes" style={{ fontSize: "0.9em", color: tokens.muted }}>{funeral.extraNotes}</p>}
 
       {/*
         الفقرات الثلاث الأخيرة ثابتة أسفل الصفحة دائماً (خاتمة الدعاء، إنّا لله وإنّا

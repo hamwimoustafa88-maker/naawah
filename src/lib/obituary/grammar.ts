@@ -149,6 +149,8 @@ export function relativeCategoryLabel(
   customLabel?: string
 ): string {
   if (key === "custom") return customLabel?.trim() || "أقارب"
+  // من توفيت قبله ليست أرملته: "زوجته: المرحومة فلانة".
+  if (key === "wives" && members.some((m) => m.isDeceased)) return members.length === 1 ? "زوجته" : "زوجاته"
   if (members.length === 1) {
     const singular = singularRelativeLabel(key, deceasedGender, members[0].gender)
     if (singular) return singular

@@ -19,6 +19,12 @@ function attachLam(word: string): string {
   return word.startsWith("ال") ? "لل" + word.slice(2) : "ل" + word
 }
 
+/** المكان كما يُطبع بعد حرف الجر: "في مسجد الشهداء" المكتوبة كاملة في الحقل لا تصير "في في مسجد الشهداء". */
+function placeAfter(preposition: "في" | "من", place: string | undefined): string {
+  const name = place?.trim().replace(new RegExp(`^${preposition}\\s+`), "")
+  return name ? `${preposition} ${name}` : ""
+}
+
 export function defaultMourningSentence(): string {
   return MOURNING_OPENINGS[0]
 }
@@ -97,7 +103,8 @@ function spouseLine(deceased: DeceasedInfo): string | null {
 }
 
 function deathInfoLine(deceased: DeceasedInfo, format: FormatPrefs): string | null {
-  if (deceased.showDeathInfo && (deceased.deathPlaceNote || deceased.deathDateISO)) {
+  const place = placeAfter("في", deceased.deathPlaceNote)
+  if (deceased.showDeathInfo && (place || deceased.deathDateISO)) {
     const word = deceased.gender === "male" ? "المتوفى" : "المتوفاة"
     const dateStr = deceased.deathDateISO
       ? formatDualDate(deceased.deathDateISO, {
@@ -109,7 +116,7 @@ function deathInfoLine(deceased: DeceasedInfo, format: FormatPrefs): string | nu
       : ""
     const parts = [
       word,
-      deceased.deathPlaceNote && `في ${deceased.deathPlaceNote}`,
+      place,
       dateStr && `بتاريخ ${dateStr}`,
     ]
     return parts.filter(Boolean).join(" ")
@@ -208,15 +215,13 @@ export function funeralSentence(data: ObituaryData): string {
     data.funeral.prayerTimeNote,
     weekday ? `يوم ${weekday}` : "",
     dateStr ? `الواقع في ${dateStr}` : "",
-    data.funeral.prayerLocation ? `في ${data.funeral.prayerLocation}` : "",
+    placeAfter("في", data.funeral.prayerLocation),
   ]
   const sentence = parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim()
 
   // "ويوارى الثرى في {مكان الدفن}" يُلحَق مباشرة بفاصلة — سطر مكمّل لا فقرة منفصلة،
   // بطلب صريح: كان يظهر كسطر مستقل تحت جملة الصلاة فلا يبدو استمراراً لها بصرياً.
-  return data.funeral.burialLocation
-    ? `${sentence}، ويوارى الثرى في ${data.funeral.burialLocation}`
-    : sentence
+  return [sentence, burialLine(data)].filter(Boolean).join("، ")
 }
 
 /**
@@ -250,12 +255,13 @@ export function funeralSentenceCore(data: ObituaryData): string {
 
 /** سطر اسم المسجد وحده — "في {مكان الصلاة}" */
 export function prayerLocationLine(data: ObituaryData): string | null {
-  return data.funeral.prayerLocation ? `في ${data.funeral.prayerLocation}` : null
+  return placeAfter("في", data.funeral.prayerLocation) || null
 }
 
 /** سطر مكان الدفن وحده — "ويوارى الثرى في {مكان الدفن}" */
 export function burialLine(data: ObituaryData): string | null {
-  return data.funeral.burialLocation ? `ويوارى الثرى في ${data.funeral.burialLocation}` : null
+  const place = placeAfter("في", data.funeral.burialLocation)
+  return place ? `ويوارى الثرى ${place}` : null
 }
 
 /** يوما التعزية: ما حدّده المستخدم، وإلا اليومان التاليان للوفاة. */
@@ -280,11 +286,11 @@ function condolenceTime(details: CondolenceDetails, format: FormatPrefs): string
 function condolenceText(data: ObituaryData, details: CondolenceDetails | undefined, note: string | undefined): string {
   const noteText = note?.trim() ?? ""
   if (!details) return noteText
-  const place = [details.hallName, details.venue].map((p) => p?.trim()).filter(Boolean).join("، ").replace(/^في\s+/, "")
+  const place = [details.hallName, details.venue].map((p) => p?.trim()).filter(Boolean).join("، ")
   const time = condolenceTime(details, data.format)
   if (!place && !time && !noteText) return ""
   const { first, second } = condolenceDates(data, details)
-  const schedule = [formatDays([first, second], data.format), time, place && `في ${place}`].filter(Boolean).join(" ")
+  const schedule = [formatDays([first, second], data.format), time, placeAfter("في", place)].filter(Boolean).join(" ")
   return [schedule, noteText].filter(Boolean).join("، ")
 }
 
@@ -297,7 +303,7 @@ export function condolenceLines(data: ObituaryData): string[] {
   const placed = funeral.condolencesShared
     ? [shared && `للرجال والنساء: ${shared}`]
     : [men && `للرجال: ${men}`, women && `للنساء: ${women}`]
-  return [funeral.condolencesGeneral, ...placed].filter((line): line is string => Boolean(line))
+  return [funeral.condolencesGeneral, ...placed].filter((line): line is string => Boolean(line?.trim()))
 }
 
 export function defaultClosingDua(gender: DeceasedInfo["gender"]): string {
@@ -423,7 +429,7 @@ export function funeralForGender(funeral: FuneralInfo, gender: DeceasedInfo["gen
 
 export function processionLine(data: ObituaryData): string | null {
   const from = data.funeral.processionFrom
-  return from?.trim() && !isUnfinishedProcession(from) ? `سيُشيَّع الجثمان من ${from}` : null
+  return from?.trim() && !isUnfinishedProcession(from) ? `سيُشيَّع الجثمان ${placeAfter("من", from)}` : null
 }
 
 /** سطر معلومات الميلاد — يظهر فقط إن فعّله المستخدم صراحةً. */

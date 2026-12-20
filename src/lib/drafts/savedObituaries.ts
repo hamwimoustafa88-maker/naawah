@@ -46,6 +46,10 @@ export async function listSavedObituaries(): Promise<SavedObituary[]> {
   return all.sort((a, b) => b.lastUsedAt - a.lastUsedAt)
 }
 
+export function getSavedObituary(id: string): Promise<SavedObituary | undefined> {
+  return runInStore<SavedObituary | undefined>("readonly", (store) => store.get(id))
+}
+
 export async function saveObituary(obituary: SavedObituary): Promise<void> {
   await runInStore("readwrite", (store) => store.put(obituary))
 }

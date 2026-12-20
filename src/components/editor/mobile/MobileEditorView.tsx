@@ -59,7 +59,7 @@ export function MobileEditorView() {
   // اللائحة تُفتح تلقائياً فور دخول الصفحة على الجوال (بلا حاجة لضغط الزر العائم
   // أولاً) — طُلب صراحة أن تظهر "وكأنها مفتوحة" من البداية، لا مطفأة.
   const [sheetOpen, setSheetOpen] = useState(true)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [requestedId, setActiveId] = useState<string | null>(null)
   // آخر قسم فتحه المستخدم فعلياً — يبقى محفوظاً حتى بعد الرجوع للقائمة أو إغلاق
   // اللائحة بالكامل وإعادة فتحها، ليُعرَض عليه "أنت هنا" بدل "ابدأ هنا" فور العودة
   // (طُلب صراحة: يعرف المستخدم أين توقّف، لا يُعاد توجيهه لبداية القائمة في كل مرة).
@@ -130,6 +130,8 @@ export function MobileEditorView() {
     ...funeralAfterRelatives.map((s) => `static:${s.id}`),
     ...staticFor("template").map((s) => `static:${s.id}`),
   ]
+  // القسم المفتوح قد يختفي: حُذفت فئته، أو ألغاها التراجع أو تغيّر جنس الفقيد. عندها تظهر القائمة.
+  const activeId = requestedId === PASTE_SCREEN_ID || (requestedId && orderedIds.includes(requestedId)) ? requestedId : null
   const activeIndex = activeId ? orderedIds.indexOf(activeId) : -1
   const prevId = activeIndex > 0 ? orderedIds[activeIndex - 1] : null
   const nextId = activeIndex >= 0 && activeIndex < orderedIds.length - 1 ? orderedIds[activeIndex + 1] : null
@@ -270,17 +272,17 @@ export function MobileEditorView() {
           type="button"
           disabled={!prevId}
           onClick={() => prevId && goTo(prevId)}
-          className="text-sm font-medium text-black/70 disabled:opacity-30"
+          className="-my-2 py-2.5 pe-4 text-sm font-medium text-black/70 disabled:opacity-30"
         >
-          ← السابق
+          → السابق
         </button>
         {nextId ? (
           <button
             type="button"
             onClick={() => goTo(nextId)}
-            className="text-sm font-medium text-accent"
+            className="-my-2 py-2.5 ps-4 text-sm font-medium text-accent"
           >
-            التالي →
+            التالي ←
           </button>
         ) : (
           <button

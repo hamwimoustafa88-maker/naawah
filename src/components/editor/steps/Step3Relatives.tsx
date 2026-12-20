@@ -56,6 +56,11 @@ function spouseTerms(personGender: Person["gender"]): { gender: Person["gender"]
     : { gender: "male", noun: "زوج", deceasedWord: "متوفى" }
 }
 
+// مساحة لمس مريحة على الهاتف، وبحجم الأيقونة على سطح المكتب.
+const ICON_BUTTON_CLASS = "flex size-9 shrink-0 items-center justify-center text-black/50 lg:size-auto"
+/** touch-none إلزامي: بلا هذا يمرّر المتصفح الصفحة عند السحب بالإصبع ويلغي الترتيب. */
+const DRAG_HANDLE_CLASS = "-ms-2 h-9 w-7 shrink-0 touch-none cursor-grab items-center justify-center text-black/50 hover:text-black/80 lg:ms-0 lg:h-auto lg:w-auto"
+
 function PersonRow({
   groupId, person, fixedGender, isParentsCategory, allowSpouse = true, onEnter,
 }: {
@@ -121,7 +126,7 @@ function PersonRow({
       className="flex flex-col gap-1.5 rounded-lg border border-black/20 bg-white p-2.5"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" {...attributes} {...listeners} aria-label="ترتيب الاسم" className="cursor-grab text-black/50 hover:text-black/80">
+        <button type="button" {...attributes} {...listeners} aria-label="ترتيب الاسم" className={cn("flex", DRAG_HANDLE_CLASS)}>
           <GripVertical size={16} />
         </button>
         <HonorificSelect
@@ -147,7 +152,7 @@ function PersonRow({
         {allowSpouse && (
           <Toggle label={spouse.noun} checked={showSpouse} onChange={toggleSpouse} className="shrink-0" />
         )}
-        <button type="button" onClick={() => removePerson(groupId, person.id)} aria-label="حذف الاسم" title="حذف الاسم" className="shrink-0 text-black/50 hover:text-red-600">
+        <button type="button" onClick={() => removePerson(groupId, person.id)} aria-label="حذف الاسم" title="حذف الاسم" className={cn(ICON_BUTTON_CLASS, "hover:text-red-600")}>
           <Trash2 size={16} />
         </button>
       </div>
@@ -356,11 +361,12 @@ export function GroupCard({ groupId }: { groupId: string }) {
     >
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
+          {/* على الهاتف تُفتح كل فئة في شاشة وحدها، فلا شيء تُرتَّب بينه. */}
           <button
             type="button"
             {...attributes}
             {...listeners}
-            className="cursor-grab text-black/50 hover:text-black/80"
+            className={cn("hidden lg:flex", DRAG_HANDLE_CLASS)}
             aria-label="ترتيب فئة القرابة"
           >
             <GripVertical size={16} />
@@ -379,7 +385,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
               aria-label="لصق عدة أسماء"
               aria-expanded={showBulk}
               title="لصق عدة أسماء"
-              className="text-black/50 hover:text-accent"
+              className={cn(ICON_BUTTON_CLASS, "hover:text-accent")}
             >
               <ClipboardList size={16} />
             </button>
@@ -390,7 +396,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
               onClick={() => addPerson(groupId)}
               aria-label="إضافة اسم"
               title="إضافة اسم"
-              className="text-black/50 hover:text-accent"
+              className={cn(ICON_BUTTON_CLASS, "hover:text-accent")}
             >
               <Plus size={16} />
             </button>
@@ -400,7 +406,7 @@ export function GroupCard({ groupId }: { groupId: string }) {
             onClick={() => removeRelativeGroup(groupId)}
             aria-label="حذف فئة القرابة"
             title="حذف فئة القرابة"
-            className="text-black/50 hover:text-red-600"
+            className={cn(ICON_BUTTON_CLASS, "hover:text-red-600")}
           >
             <Trash2 size={16} />
           </button>

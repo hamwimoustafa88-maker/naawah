@@ -385,3 +385,43 @@ test("زرا التراجع والإعادة يظهران عند توفر خطو
   await expect(name).toHaveValue("سامي")
   await expect(redo).toBeHidden()
 })
+
+test("حذف الفئة من شاشتها يعيد القائمة بلا شريط التنقّل", async ({ page }) => {
+  await sheet(page).getByRole("button", { name: /ولده/ }).click()
+  await sheet(page).getByRole("button", { name: "حذف فئة القرابة" }).click()
+  await expect(sheet(page).getByRole("button", { name: /الاسم والهوية/ })).toBeVisible()
+  await expect(sheet(page).getByRole("button", { name: "إنهاء البناء" })).toHaveCount(0)
+  await expect(sheet(page).getByRole("button", { name: "→ السابق" })).toHaveCount(0)
+})
+
+test("أزرار بطاقة القريب بمساحة لمس كافية، والأسماء تُرتَّب بالسحب بالإصبع", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await sheet(page).getByRole("button", { name: /ولده/ }).click()
+  const names = sheet(page).getByPlaceholder("الاسم", { exact: true })
+  await names.first().fill("خالد")
+  await names.first().press("Enter")
+  await names.nth(1).fill("وليد")
+
+  for (const label of ["إضافة اسم", "لصق عدة أسماء", "حذف فئة القرابة", "حذف الاسم", "ترتيب الاسم"]) {
+    const box = (await sheet(page).getByRole("button", { name: label }).first().boundingBox())!
+    expect(box.height, label).toBeGreaterThanOrEqual(36)
+    expect(box.width, label).toBeGreaterThanOrEqual(28)
+  }
+  // اللقب والاسم يبقيان في سطر واحد رغم تكبير الأزرار.
+  const honorific = (await sheet(page).getByLabel("اللقب").first().boundingBox())!
+  expect(Math.abs(honorific.y - (await names.first().boundingBox())!.y)).toBeLessThan(6)
+
+  const handles = sheet(page).getByRole("button", { name: "ترتيب الاسم" })
+  const [from, to] = [(await handles.nth(0).boundingBox())!, (await handles.nth(1).boundingBox())!]
+  const x = from.x + from.width / 2
+  const startY = from.y + from.height / 2
+  // أحداث لمس حقيقية من المتصفح، فهي وحدها تكشف إن كان التمرير سيلغي السحب.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] })
+  for (let step = 1; step <= 12; step++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY + ((to.y - from.y + 10) * step) / 12 }] })
+    await page.waitForTimeout(20)
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await expect(page.locator("#obituary-canvas-mobile")).toContainText("وليد وخالد")
+})

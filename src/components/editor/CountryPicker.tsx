@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, Search } from "lucide-react"
 import { WORLD_COUNTRIES } from "@/lib/obituary/defaults"
+import { foldSpelling } from "@/lib/obituary/familyNames"
 import { cn } from "@/lib/utils/cn"
 import { FIELD_BASE, Input } from "@/components/ui/Field"
 
@@ -46,9 +47,10 @@ export function CountryPicker({
   const [customMode, setCustomMode] = useState(Boolean(value) && !matchedCountry)
 
   const filtered = useMemo(() => {
-    const q = query.trim()
+    // "الامارات" بلا همزة تجد "الإمارات".
+    const q = foldSpelling(query.trim())
     if (!q) return WORLD_COUNTRIES
-    return WORLD_COUNTRIES.filter((c) => c.name.includes(q))
+    return WORLD_COUNTRIES.filter((c) => foldSpelling(c.name).includes(q))
   }, [query])
 
   useEffect(() => {
@@ -115,6 +117,19 @@ export function CountryPicker({
             />
           </div>
           <div className="max-h-56 overflow-y-auto py-1">
+            {value && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange("")
+                  setOpen(false)
+                  setQuery("")
+                }}
+                className="block w-full border-b border-black/20 px-3 py-1.5 text-right text-sm text-black/70 hover:bg-accent/10"
+              >
+                بلا تحديد
+              </button>
+            )}
             {filtered.map((c) => (
               <button
                 key={c.code}
