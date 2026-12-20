@@ -29,6 +29,7 @@ import { TextSettingsPanel } from "@/components/editor/TextSettingsPanel"
 import { KeptObituaryNotice } from "@/components/editor/KeptObituaryNotice"
 import { HEADER_LABEL_BUTTON_CLASS, SavedObituaries } from "@/components/editor/SavedObituaries"
 import { useGuardedExport } from "@/components/editor/useGuardedExport"
+import { AnalyticsConsentStrip } from "@/components/common/AnalyticsConsent"
 import { BrandLogo } from "@/components/common/BrandLogo"
 
 /** ⚠️ مؤقت للاختبار — راجع lib/export/tempDataIO.ts. زرا استيراد/تصدير JSON
@@ -77,7 +78,7 @@ export function CreateHeader() {
     }
   }
 
-  // لوحة الجوال (BottomSheet.tsx) تقف تحت الترويسة، وارتفاعها يزيد حين تظهر رسالة KeptObituaryNotice.
+  // لوحة الجوال (BottomSheet.tsx) تقف تحت الترويسة، وارتفاعها يزيد حين تظهر رسالة KeptObituaryNotice أو سطر الموافقة.
   const headerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const header = headerRef.current
@@ -185,6 +186,7 @@ export function CreateHeader() {
         </div>
       </div>
       <KeptObituaryNotice />
+      <AnalyticsConsentStrip className="in-data-keyboard-open:hidden" />
     </div>
   )
 }

@@ -8,9 +8,11 @@ export interface ApiCalls {
 }
 
 /** كل اختبار يعترض نقاط الكتابة والخدمة الخارجية، فلا يغادر الجهاز أي طلب. */
-export const test = base.extend<{ calls: ApiCalls }>({
+export const test = base.extend<{ calls: ApiCalls; newVisitor: boolean }>({
+  /** زائر جديد لم يقرّر بعد في شريط الموافقة على التحليلات. */
+  newVisitor: [false, { option: true }],
   calls: [
-    async ({ page }, use) => {
+    async ({ page, newVisitor }, use) => {
       const calls: ApiCalls = { archive: 0, stats: 0 }
       await page.route("**/api/archive", (route) => {
         calls.archive++
@@ -21,6 +23,8 @@ export const test = base.extend<{ calls: ApiCalls }>({
         return route.fulfill({ json: { ok: true } })
       })
       await page.route("https://ipapi.co/**", (route) => route.fulfill({ json: {} }))
+      await page.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort())
+      if (!newVisitor) await page.addInitScript(() => localStorage.setItem("analytics-consent", "denied"))
       await use(calls)
     },
     { auto: true },

@@ -27,6 +27,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     // قيم فارغة تعلو ملف .env: الاختبارات لا تصل أبداً لقاعدة البيانات أو Drive الحقيقيَّين.
     env: {
+      // معرّف وهمي يُظهر شريط الموافقة؛ fixtures.ts يحجب طلبات Google كلها.
+      NEXT_PUBLIC_GA_ID: "G-TEST000000",
       DATABASE_URL: "",
       GOOGLE_DRIVE_CLIENT_ID: "",
       GOOGLE_DRIVE_CLIENT_SECRET: "",

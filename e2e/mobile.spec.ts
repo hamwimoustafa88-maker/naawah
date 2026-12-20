@@ -563,3 +563,40 @@ test("النسخة الاحتياطية تُستعاد على متصفح آخر�
   await expect(savedList(other).getByRole("button", { name: "حذف النعوة" })).toHaveCount(1)
   await otherContext.close()
 })
+
+test.describe("شريط الموافقة على التحليلات", () => {
+  test.use({ newVisitor: true })
+
+  test("في صفحة الإنشاء لا يغطي لوحة التعديل، وقراره ينطبق على بقية الموقع", async ({ page }) => {
+    const strip = page.getByRole("region", { name: "الموافقة على التحليلات" })
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await expect(strip).toBeVisible()
+      await page.waitForTimeout(300)
+      const stripBox = (await strip.boundingBox())!
+      const panel = (await sheet(page).locator("[data-sheet-body]").locator("xpath=..").boundingBox())!
+      expect(stripBox.y + stripBox.height).toBeLessThanOrEqual(panel.y)
+      expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(width)
+      expect(panel.y + panel.height).toBeLessThanOrEqual(741)
+    }
+    // آخر زر في اللوحة قابل للضغط والشريط ظاهر.
+    await sheet(page).getByRole("button", { name: /صورة الفقيد/ }).click()
+    await sheet(page).getByRole("button", { name: /التالي/ }).click()
+
+    await strip.getByRole("button", { name: "رفض" }).click()
+    await expect(strip).toHaveCount(0)
+    await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0)
+    await page.goto("/about")
+    await page.waitForLoadState("networkidle")
+    await expect(page.getByRole("dialog", { name: "الموافقة على التحليلات" })).toHaveCount(0)
+  })
+
+  test("القبول من ترويسة الإنشاء يفعّل التحليلات، وبقية الصفحات تعرض الشريط أسفلها", async ({ page }) => {
+    await page.goto("/about")
+    await expect(page.getByRole("dialog", { name: "الموافقة على التحليلات" })).toBeVisible()
+    await openEditor(page)
+    await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0)
+    await page.getByRole("region", { name: "الموافقة على التحليلات" }).getByRole("button", { name: "قبول" }).click()
+    await expect(page.locator('script[src*="googletagmanager"]').first()).toBeAttached()
+  })
+})

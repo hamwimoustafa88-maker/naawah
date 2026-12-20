@@ -76,11 +76,6 @@ export const metadata: Metadata = {
     : undefined,
 }
 
-// معرّف قياس GA4 (يبدأ بـG-) — من env var لا مكتوباً حرفياً، حتى لا يُرسِل
-// التطوير المحلي بيانات لنفس الخاصية، ولتفادي تسجيله في الكود المصدري. يبقى
-// التتبّع مطفأً بأمان (بلا أي خطأ) ما لم يُضبَط NEXT_PUBLIC_GA_ID في الإنتاج.
-const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID
-
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
@@ -120,7 +115,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Script>
         {children}
         <ServiceWorkerRegister />
-        {GA_MEASUREMENT_ID && <AnalyticsConsent gaId={GA_MEASUREMENT_ID} />}
+        <AnalyticsConsent />
       </body>
     </html>
   )
