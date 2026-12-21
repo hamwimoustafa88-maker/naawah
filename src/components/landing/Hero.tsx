@@ -25,6 +25,11 @@ export function Hero({ count }: { count: number }) {
           </span>
 
           <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+            {/* اسم الموقع داخل h1 بخط أصغر: العنوان الرئيسي هو ما تقرؤه محركات البحث أولاً. */}
+            <span className="hero-rise mb-3 block text-xl text-(--home-accent) sm:text-2xl" style={riseDelay(30)}>
+              النعوة الإلكترونية
+            </span>
+            <span className="sr-only"> — </span>
             {HEADLINE.split(" ").map((word, i) => (
               <Fragment key={i}>
                 <span className="hero-word" style={{ "--i": i } as CSSProperties}>{word}</span>{" "}
