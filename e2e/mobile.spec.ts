@@ -309,8 +309,8 @@ test("تصحيح الاسم يدمج النسختين في نعوة واحدة",
 test("حذف النعوة المفتوحة لا يعيدها، ولصق نص شخص آخر يُبقي السابقة", async ({ page }) => {
   await openSavedObituary(page, DENSE_OBITUARY)
   await pasteMessage(page)
-  await sheet(page).getByRole("button", { name: "تعبئة الحقول المحددة" }).click()
-  await expect(page.getByText("بقيت نعوة «الحاج يوسف اختبار نوري» محفوظة")).toBeVisible()
+  await sheet(page).getByRole("button", { name: "تعبئة نعوة جديدة" }).click()
+  await expect(page.getByText("عُبّئت الحقول في نعوة جديدة")).toBeVisible()
 
   await openSavedList(page)
   const rows = savedList(page).getByRole("button", { name: "حذف النعوة" })

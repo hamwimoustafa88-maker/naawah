@@ -68,7 +68,7 @@ export function MobileEditorView() {
   // (طُلب صراحة: يعرف المستخدم أين توقّف، لا يُعاد توجيهه لبداية القائمة في كل مرة).
   const [lastVisitedId, setLastVisitedId] = useState<string | null>(null)
 
-  const [pasteApplied, setPasteApplied] = useState(false)
+  const [pasteApplied, setPasteApplied] = useState<false | "new" | "filled">(false)
   const [zoomed, setZoomed] = useState(false)
   // كائن جديد مع كل طلب، فيعمل الوميض أيضاً عند النقر على السطر نفسه مرتين.
   const [revealTarget, setRevealTarget] = useState<EditTarget | null>(null)
@@ -177,7 +177,7 @@ export function MobileEditorView() {
   const renderMenu = (): ReactNode => (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        {pasteApplied && <PasteAppliedNotice />}
+        {pasteApplied && <PasteAppliedNotice asNew={pasteApplied === "new"} />}
         <ProgressSummary onSelect={openTarget} />
         <button
           type="button"
@@ -241,9 +241,9 @@ export function MobileEditorView() {
     sheetTitle = "لصق نص نعوة كامل"
     sheetBody = (
       <PasteObituaryFields
-        onApplied={() => {
+        onApplied={(asNew) => {
           setActiveId(null)
-          setPasteApplied(true)
+          setPasteApplied(asNew ? "new" : "filled")
         }}
       />
     )

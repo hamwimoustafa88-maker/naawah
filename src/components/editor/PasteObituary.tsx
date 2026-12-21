@@ -7,11 +7,16 @@ import { CircleCheck, ClipboardPaste } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { Textarea } from "@/components/ui/Field"
+import { isDifferentPerson } from "@/lib/drafts/samePerson"
 import { applyParsedItems, parseObituaryText } from "@/lib/obituary/parseObituary"
-import { useEditorStore } from "@/store/editorStore"
+import { deceasedNameLine } from "@/lib/obituary/render"
+import { createEmptyData, useEditorStore, withDefaultDates } from "@/store/editorStore"
 
-export function PasteObituaryFields({ onApplied }: { onApplied?: () => void }) {
+/** asNew: عُبّئت في نعوة جديدة لا في المفتوحة. */
+export function PasteObituaryFields({ onApplied }: { onApplied?: (asNew: boolean) => void }) {
   const applyToData = useEditorStore((s) => s.applyToData)
+  const currentName = useEditorStore((s) => s.data.deceased.name)
+  const currentNameLine = useEditorStore((s) => deceasedNameLine(s.data.deceased))
   const [text, setText] = useState("")
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set())
   const { items, unused } = useMemo(() => parseObituaryText(text), [text])
@@ -24,11 +29,33 @@ export function PasteObituaryFields({ onApplied }: { onApplied?: () => void }) {
       return next
     })
 
-  const apply = () => {
-    applyToData((data) => applyParsedItems(data, selected))
+  // نص نعوة شخص آخر فوق نعوة مفتوحة: تعبئتها كانت تُبقي صورة الفقيد السابق وآيته وأقاربه
+  // في النعوة الجديدة، فيُعرض البدء من نعوة فارغة.
+  const nameItem = selected.find((item) => item.key === "name")
+  const pastedName = nameItem ? nameItem.apply(createEmptyData()).deceased.name : ""
+  const anotherPerson = Boolean(pastedName) && isDifferentPerson(currentName, pastedName)
+
+  const finish = (asNew: boolean) => {
     setText("")
     setExcluded(new Set())
-    onApplied?.()
+    onApplied?.(asNew)
+  }
+  const apply = () => {
+    applyToData((data) => applyParsedItems(data, selected))
+    finish(false)
+  }
+  const applyAsNew = () => {
+    const { templateId } = useEditorStore.getState().data
+    // النعوة المفتوحة تبقى محفوظة كما هي، والجديدة تحتفظ بالقالب المختار. بلا تغيير mountKey
+    // (بخلاف reset): إعادة التركيب كانت تُخفي رسالة نجاح التعبئة، والتعبئة العادية لا تعيده أيضاً.
+    useEditorStore.setState({
+      data: withDefaultDates({ ...createEmptyData(), templateId }),
+      archiveKey: crypto.randomUUID(),
+      keptPrevious: null,
+      copiedFrom: null,
+    })
+    applyToData((blank) => applyParsedItems(blank, selected))
+    finish(true)
   }
 
   return (
@@ -80,10 +107,22 @@ export function PasteObituaryFields({ onApplied }: { onApplied?: () => void }) {
             </div>
           )}
 
-          <p className="text-xs leading-relaxed text-black/65">
-            تحلّ هذه القيم محل المكتوب في حقولها، أما أسماء الأقارب فتُضاف إلى الموجود. راجع الأسماء قبل التصدير.
-          </p>
-          <Button onClick={apply} disabled={selected.length === 0}>تعبئة الحقول المحددة</Button>
+          {anotherPerson ? (
+            <>
+              <p className="text-sm leading-relaxed text-black/75">
+                هذا النص لشخص غير «{currentNameLine}» المفتوحة الآن. النعوة الجديدة تبدأ فارغة، وتبقى نعوة «{currentNameLine}» محفوظة كما هي.
+              </p>
+              <Button onClick={applyAsNew}>تعبئة نعوة جديدة</Button>
+              <Button variant="outline" onClick={apply}>تعبئة النعوة المفتوحة</Button>
+            </>
+          ) : (
+            <>
+              <p className="text-xs leading-relaxed text-black/65">
+                تحلّ هذه القيم محل المكتوب في حقولها، أما أسماء الأقارب فتُضاف إلى الموجود. راجع الأسماء قبل التصدير.
+              </p>
+              <Button onClick={apply} disabled={selected.length === 0}>تعبئة الحقول المحددة</Button>
+            </>
+          )}
         </>
       )}
     </div>
@@ -91,9 +130,9 @@ export function PasteObituaryFields({ onApplied }: { onApplied?: () => void }) {
 }
 
 /** رسالة النجاح بعد التعبئة، مشتركة بين الجوال وسطح المكتب. */
-export function PasteAppliedNotice() {
+export function PasteAppliedNotice({ asNew = false }: { asNew?: boolean }) {
   // لصق نعوة شخص آخر فوق نعوة محفوظة يفصلهما، فلا تراجع بينهما (راجع useObituaryAutosave).
-  const splitFromPrevious = useEditorStore((s) => s.keptPrevious !== null)
+  const splitFromPrevious = useEditorStore((s) => s.keptPrevious !== null) || asNew
   return (
     <p role="status" className="flex items-start gap-2 rounded-lg bg-green-50 px-3 py-2.5 text-sm text-green-900">
       <CircleCheck size={17} className="mt-0.5 shrink-0" />
@@ -105,7 +144,7 @@ export function PasteAppliedNotice() {
 /** بطاقة سطح المكتب — مطوية حتى يطلبها المستخدم. */
 export function PasteObituaryCard() {
   const [open, setOpen] = useState(false)
-  const [applied, setApplied] = useState(false)
+  const [applied, setApplied] = useState<false | "new" | "filled">(false)
 
   return (
     <Card className="flex flex-col gap-3 border-accent/30 bg-accent/5 p-3">
@@ -122,12 +161,12 @@ export function PasteObituaryCard() {
         لصق نص نعوة كامل
         <span className="font-normal text-black/65">(من واتساب مثلاً)</span>
       </button>
-      {applied && <PasteAppliedNotice />}
+      {applied && <PasteAppliedNotice asNew={applied === "new"} />}
       {open && (
         <PasteObituaryFields
-          onApplied={() => {
+          onApplied={(asNew) => {
             setOpen(false)
-            setApplied(true)
+            setApplied(asNew ? "new" : "filled")
           }}
         />
       )}

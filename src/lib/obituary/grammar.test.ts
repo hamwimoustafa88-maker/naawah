@@ -368,6 +368,18 @@ describe("shareMessage", () => {
     })
     expect(message).toContain("سيُشيَّع الجثمان من منزله. سيصلى")
   })
+
+  it("يصرّف فعل الافتتاح بجنس الفقيد", () => {
+    const base = {
+      funeral: { prayerLocation: "" },
+      format: { numerals: "arabic-indic", months: "levantine", dateOrder: "hijri-first" },
+      templateId: "modern-minimal",
+      relatives: [],
+    } as const
+    const deceased = { name: "فلانة", deathDateISO: "", hijriOffsetDays: 0, country: "لبنان", hasBasmala: false, hasInnaLillah: false }
+    expect(shareMessage({ ...base, relatives: [], deceased: { ...deceased, gender: "female" } })).toMatch(/^انتقلت إلى رحمته تعالى/)
+    expect(shareMessage({ ...base, relatives: [], deceased: { ...deceased, gender: "male" } })).toMatch(/^انتقل إلى رحمته تعالى/)
+  })
 })
 
 describe("parseBulkNames — لصق عدة أسماء دفعة واحدة", () => {

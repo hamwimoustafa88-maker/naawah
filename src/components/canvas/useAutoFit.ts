@@ -63,6 +63,23 @@ export function useAutoFit(deps: unknown[], grow: boolean) {
   // الجولات محدود بعدد التوزيعات ولا تذبذب ممكن.
   const rejectedRef = useRef(new Set<RelativesDensity>())
 
+  // نسختا سطح المكتب والجوال مُركَّبتان معاً، والظاهرة منهما تتبدّل بعرض الشاشة (تدوير الآيباد،
+  // توسيع النافذة) بلا تغيّر في البيانات. التي تظهر قِيست وهي مخفية، فتبقى بلا ضبط وتُصدَّر
+  // مقصوصة حتى أول تعديل، ما لم يُعَد قياسها عند ظهورها.
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container || typeof ResizeObserver === "undefined") return
+    let visible = container.clientHeight > 0
+    const observer = new ResizeObserver(() => {
+      const nowVisible = container.clientHeight > 0
+      if (nowVisible === visible) return
+      visible = nowVisible
+      setRemeasureCount((n) => n + 1)
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
+
   // قبل تأثير القياس أدناه: React يُشغّل تأثيرات المكوّن بترتيب تعريفها.
   useLayoutEffect(() => {
     rejectedRef.current.clear()

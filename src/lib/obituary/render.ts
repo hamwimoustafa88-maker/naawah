@@ -492,7 +492,8 @@ export function printFooterText(data: ObituaryData, templateSuggestsFooter: bool
  */
 export function shareMessage(data: ObituaryData): string {
   const name = deceasedNameLine(data.deceased)
-  const openingLine = name ? `انتقل إلى رحمته تعالى ${name}` : "انتقل إلى رحمته تعالى"
+  const verb = data.deceased.gender === "female" ? "انتقلت" : "انتقل"
+  const openingLine = name ? `${verb} إلى رحمته تعالى ${name}` : `${verb} إلى رحمته تعالى`
   const funeralParagraph = [processionLine(data), funeralSentence(data)].filter(Boolean).join(". ")
   return [openingLine, funeralParagraph, DEFAULT_PRINT_FOOTER_TEXT].filter(Boolean).join("\n\n")
 }

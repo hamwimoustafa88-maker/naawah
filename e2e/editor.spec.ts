@@ -283,6 +283,58 @@ async function pasteAndFill(page: Page) {
   await page.getByRole("button", { name: "تعبئة الحقول المحددة" }).click()
 }
 
+/** النعوة المحفوظة كما هي في المتصفح الآن (تُحفظ بمعرّف saved-test في openSavedObituary). */
+function storedObituary(page: Page, id = "saved-test") {
+  return page.evaluate(async (key) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("naawah-obituaries", 1)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const request = db.transaction("obituaries").objectStore("obituaries").get(key)
+    const record = await new Promise<{ data: { templateId: string; deceased: { name: string } } }>((resolve) => (request.onsuccess = () => resolve(request.result)))
+    db.close()
+    return { name: record.data.deceased.name, templateId: record.data.templateId }
+  }, id)
+}
+
+test("لصق نعوة شخص آخر فوق نعوة محفوظة يبدأ نعوة جديدة بلا بقايا السابقة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.locator("button:visible", { hasText: "لصق نص نعوة كامل" }).click()
+  await page.getByLabel("نص النعوة").fill(PASTED_MESSAGE)
+  await page.getByRole("button", { name: "تعبئة نعوة جديدة" }).click()
+
+  await expect(nameInput(page)).toHaveValue("سامر اختبار النجار")
+  await expect(page.getByText("عُبّئت الحقول في نعوة جديدة")).toBeVisible()
+  await expect(canvas(page)).toContainText("خالد")
+  await expect(canvas(page)).not.toContainText("ماريا")
+  await expect(page.locator("#template-preview-olive-calm:visible")).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await storedObituary(page)).toEqual({ name: "يوسف اختبار نوري", templateId: "olive-calm" })
+})
+
+test("رابط «صمّم نعوتك بهذا القالب» يبدأ نعوة جديدة ولا يغيّر قالب المحفوظة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.goto("/create?template=gold-classic")
+  await page.waitForLoadState("networkidle")
+  await page.waitForTimeout(400)
+
+  await expect(nameInput(page)).toHaveValue("")
+  await expect(page.locator("#template-preview-gold-classic:visible")).toHaveCount(0)
+  await expect(page).not.toHaveURL(/template=/)
+  expect(await storedObituary(page)).toEqual({ name: "يوسف اختبار نوري", templateId: "olive-calm" })
+})
+
+test("الصفحة التي تظهر بعد تغيير عرض الشاشة تُضبط بلا كتابة جديدة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await page.setViewportSize({ width: 400, height: 860 })
+  const mobileCanvas = page.locator("#obituary-canvas-mobile")
+  await expect(mobileCanvas).toBeVisible()
+  // ١٦px بالضبط هو حجم النسخة المخفية قبل أي قياس.
+  await expect.poll(async () => (await pageFit(mobileCanvas)).fontPx).not.toBe(16)
+  expect((await pageFit(mobileCanvas)).overflowPx).toBeLessThanOrEqual(0)
+})
+
 test("لصق نص كامل على سطح المكتب يملأ الحقول ويُتراجع عنه بخطوة واحدة", async ({ page }) => {
   await pasteAndFill(page)
   await expect(nameInput(page)).toHaveValue("سامر اختبار النجار")

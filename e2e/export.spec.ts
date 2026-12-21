@@ -73,6 +73,13 @@ test("رابط النعوة يعرض الرابط وQR وواتساب", async ({
   expect(calls.archive).toBe(1)
 })
 
+test("رابط النعوة بلا اسم يطلب الاسم ولا يرسل شيئاً", async ({ page, calls }) => {
+  await page.getByRole("button", { name: "رابط ورمز QR" }).click()
+  await expect(page.getByText("أدخل اسم الفقيد أولاً").first()).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  expect(calls.archive).toBe(0)
+})
+
 // html-to-image تُنقص حجم الخط ما لم يُتجاوز ذلك في actions.ts، فيختلف التفاف الأسطر عن المعاينة.
 test("الملف المصدَّر يحمل حجم خط المعاينة نفسه", async ({ page }) => {
   await fillCompleteObituary(page)

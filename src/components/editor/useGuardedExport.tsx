@@ -51,6 +51,11 @@ export function useGuardedExport() {
   }
 
   const run = (kind: GuardedExportKind) => {
+    // الرابط صفحة لنعوة مؤرشفة، والنعوة بلا اسم لا تُؤرشف، فكان يظهر خطأ اتصال لا علاقة له بالسبب.
+    if (kind === "link" && !data.deceased.name.trim()) {
+      setError("أدخل اسم الفقيد أولاً، فالرابط يُنشأ لنعوة فيها اسم.")
+      return
+    }
     const issues = exportIssues(data, fitStatus)
     if (issues.length > 0) setPending({ kind, issues })
     else void perform(kind)

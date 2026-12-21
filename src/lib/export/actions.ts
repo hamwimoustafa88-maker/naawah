@@ -106,9 +106,16 @@ async function notifyStats(data: ObituaryData) {
  * exportPdf (تلتقطها أصلاً لبناء الملف) لتفادي التقاط الكانفاس مرتين؛ exportPng
  * وexportShare يلتقطانها هنا من الصفر — التكلفة تقع بعد نزول ملف المستخدم فلا يشعر بها.
  */
+/**
+ * دقة النسخة التي تُلتقط للأرشيف وحده (PNG والمشاركة والمطبعة والرابط): ×٢ تعطي عرض ١٥٨٨px،
+ * أوضح مما تعرضه شاشة أي هاتف لصفحة الرابط، بنحو نصف حجم ×٣ المرفوع إلى الخادم.
+ * PDF يرسل نسخته ×٣ نفسها لأنها جاهزة، فالتقاط ثانية أبطأ على الهاتف من رفعها.
+ */
+const ARCHIVE_PIXEL_RATIO = 2
+
 async function archiveAfterExport(data: ObituaryData, archiveKey: string, kind: ExportKind, jpegDataUrl?: string) {
   try {
-    const dataUrl = jpegDataUrl ?? (await captureJpeg(data.templateId))
+    const dataUrl = jpegDataUrl ?? (await captureJpeg(data.templateId, ARCHIVE_PIXEL_RATIO))
     await archiveExport({ data, archiveKey, exportKind: kind, jpegDataUrl: dataUrl })
   } catch {
     // أرشفة صامتة — لا نعطّل التصدير إن فشلت
@@ -174,7 +181,7 @@ export async function exportPrintPdf(data: ObituaryData, archiveKey: string) {
 
 /** يؤرشف النعوة وينتظر النتيجة، ثم يعيد رابطها العام. يرمي إن تعذّر إنشاؤه. */
 export async function createPublicLink(data: ObituaryData, archiveKey: string): Promise<string> {
-  const jpegDataUrl = await captureJpeg(data.templateId)
+  const jpegDataUrl = await captureJpeg(data.templateId, ARCHIVE_PIXEL_RATIO)
   const { publicId } = await archiveExport({ data, archiveKey, exportKind: "link", jpegDataUrl })
   if (!publicId) throw new Error("تعذّر إنشاء رابط النعوة")
   return `${window.location.origin}/n/${publicId}`

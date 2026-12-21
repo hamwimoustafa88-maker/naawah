@@ -198,9 +198,17 @@ export function useObituaryAutosave() {
       .then((saved) => {
         if (cancelled) return
         setState({ savedIds: saved.map((item) => item.id) })
-        const latest = shouldStartBlank() ? undefined : saved[0]
-        if (latest) getState().openObituary(latest.id, latest.data)
-        else if (!getState().archiveKey) getState().startNewObituary()
+        const { archiveKey, data } = getState()
+        // الحقول تعمل قبل انتهاء القراءة، وكانت الاستعادة تمحو ما كُتب فيها بلا حفظ (هاتف بطيء أو
+        // نعوات كثيرة بصورها). ما كُتب يبقى نعوة مستقلة، بلا إعادة تركيب كي لا يضيع تركيز الحقل.
+        if (!archiveKey && !isBlankObituary(data)) {
+          setState({ archiveKey: crypto.randomUUID() })
+          scheduleSave()
+        } else if (!archiveKey) {
+          const latest = shouldStartBlank() ? undefined : saved[0]
+          if (latest) getState().openObituary(latest.id, latest.data)
+          else getState().startNewObituary()
+        }
         setState({ draftsReady: true })
       })
 
