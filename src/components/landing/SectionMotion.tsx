@@ -76,22 +76,6 @@ export function ScrollWords({ text, className, fontFamily }: { text: string; cla
   )
 }
 
-/** الضبابية تنقشع عن فقرة الشفافية: الكود مكشوف لمن يريد التحقّق. */
-export function ClearingBlock({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <m.div
-      data-reveal
-      className={className}
-      initial={{ opacity: 0, filter: "blur(8px)" }}
-      whileInView={{ opacity: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.9, ease: EASE_OUT }}
-    >
-      {children}
-    </m.div>
-  )
-}
-
 /** الإطار الذهبي حول صورة المطوّر يُرسم مرة واحدة عند الوصول إليها. */
 export function PortraitRing({ children, size }: { children: ReactNode; size: number }) {
   const outer = size + 4

@@ -35,10 +35,6 @@ export function DeveloperSection() {
           متخصص في الذكاء الاصطناعي والأتمتة | قائد استراتيجي للمشاريع التنموية والشبابية
         </span>
 
-        <p className="max-w-md text-sm leading-relaxed text-[#a89676]">
-          طوّر هذا التطبيق ونشره مجاناً للناس كافة، صدقةً جارية عن أرواح المسلمين.
-        </p>
-
         <div className="mt-2 flex items-center gap-3">
           {LINKS.map(({ href, label, Icon }) => (
             <a

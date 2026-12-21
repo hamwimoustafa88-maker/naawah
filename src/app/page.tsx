@@ -5,7 +5,6 @@ import { Hero } from "@/components/landing/Hero"
 import { HowItWorks, STEPS } from "@/components/landing/HowItWorks"
 import { TemplateGallery } from "@/components/landing/TemplateGallery"
 import { SadaqahSection } from "@/components/landing/SadaqahSection"
-import { OpenSourceSection } from "@/components/landing/OpenSourceSection"
 import { FaqPreview } from "@/components/landing/FaqPreview"
 import { DeveloperSection } from "@/components/landing/DeveloperSection"
 import { LandingFooter } from "@/components/landing/LandingFooter"
@@ -67,7 +66,6 @@ export default async function HomePage() {
             <HowItWorks />
             <TemplateGallery />
             <SadaqahSection />
-            <OpenSourceSection />
             <FaqPreview />
             <DeveloperSection />
           </main>

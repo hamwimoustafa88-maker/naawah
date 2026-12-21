@@ -1,8 +1,30 @@
 import type { Page } from "@playwright/test"
 import { DENSE_OBITUARY, expect, openEditor, openSavedObituary, pageFit, PASTED_MESSAGE, test } from "./fixtures"
 
-test.beforeEach(async ({ page }) => {
+/** النعوة الفارغة تفتح على «الاسم والهوية»، وأغلب الاختبارات تبدأ من قائمة الأقسام. */
+async function openEditorAtMenu(page: Page) {
   await openEditor(page)
+  const back = page.getByRole("dialog").getByRole("button", { name: "رجوع" })
+  if (await back.isVisible()) await back.click()
+}
+
+test.beforeEach(async ({ page }) => {
+  await openEditorAtMenu(page)
+})
+
+test("النعوة الفارغة تبدأ من حقل الاسم، والرجوع يعرض القائمة", async ({ page }) => {
+  await openEditor(page)
+  const dialog = page.getByRole("dialog")
+  await expect(page.getByRole("dialog", { name: "الاسم والهوية" })).toBeVisible()
+  await expect(dialog.locator('[data-field="name"] input')).toBeVisible()
+  await dialog.getByRole("button", { name: "رجوع" }).click()
+  await expect(dialog.getByRole("button", { name: /الاسم والهوية/ })).toBeVisible()
+
+  await dialog.getByRole("button", { name: "إعدادات إضافية" }).click()
+  await dialog.getByRole("button", { name: "تنسيق التاريخ" }).click()
+  await expect(page.getByRole("dialog", { name: "تنسيق التاريخ" })).toBeVisible()
+  await dialog.getByRole("button", { name: "رجوع" }).click()
+  await expect(page.getByRole("dialog", { name: "إعدادات إضافية" })).toBeVisible()
 })
 
 test("لا تمرير أفقي وأزرار الترويسة كلها ظاهرة", async ({ page }) => {
@@ -217,6 +239,7 @@ test("ملء الصفحة يكبّر خط نعوة كثيفة ويستهلك ا�
   expect(filled.freePx).toBeLessThan(30)
   expect(filled.overflowPx).toBeLessThanOrEqual(0)
 
+  await sheet(page).getByRole("button", { name: "إعدادات إضافية" }).click()
   await sheet(page).getByRole("button", { name: "ملء الفراغ" }).click()
   await sheet(page).getByText("ملء الصفحة تلقائياً").click()
   await expect.poll(async () => (await pageFit(mobileCanvas(page))).fontPx).toBe(16)
@@ -251,7 +274,7 @@ test("نعوة جديدة ثم العودة إلى السابقة وتعديله
   await openSavedObituary(page, DENSE_OBITUARY)
   await page.getByRole("button", { name: "نعوة جديدة" }).click()
   await expect(mobileCanvas(page)).not.toContainText("يوسف اختبار نوري")
-  await sheet(page).getByRole("button", { name: "الاسم والهوية" }).click()
+  // النعوة الجديدة تفتح على حقل الاسم مباشرة.
   await sheet(page).locator('[data-field="name"] input').fill("كمال اختبار درويش")
   // فوراً بعد الكتابة، قبل مهلة الحفظ: آخر تعديل لا يضيع.
   await page.getByRole("button", { name: "نعوة جديدة" }).click()
@@ -263,7 +286,7 @@ test("نعوة جديدة ثم العودة إلى السابقة وتعديله
   await sheet(page).getByRole("button", { name: "الصلاة والدفن" }).click()
   await sheet(page).locator('[data-field="prayerLocation"] input').fill("مسجد التعديل اللاحق")
   await page.waitForTimeout(400)
-  await openEditor(page)
+  await openEditorAtMenu(page)
   await expect(mobileCanvas(page)).toContainText("مسجد التعديل اللاحق")
   await openSavedList(page)
   await expect(savedList(page).getByRole("button", { name: "حذف النعوة" })).toHaveCount(2)
@@ -281,7 +304,7 @@ test("كتابة اسم شخص آخر فوق نعوة محفوظة تُبقي ا
   await expect(name).toHaveValue("كمال اختبار درويش")
 
   await page.waitForTimeout(300)
-  await openEditor(page)
+  await openEditorAtMenu(page)
   await expect(mobileCanvas(page)).toContainText("كمال اختبار درويش")
   await openSavedList(page)
   await expect(savedList(page).getByRole("button", { name: "حذف النعوة" })).toHaveCount(2)
@@ -311,6 +334,8 @@ test("حذف النعوة المفتوحة لا يعيدها، ولصق نص ش�
   await pasteMessage(page)
   await sheet(page).getByRole("button", { name: "تعبئة نعوة جديدة" }).click()
   await expect(page.getByText("عُبّئت الحقول في نعوة جديدة")).toBeVisible()
+  // الحفظ التلقائي بعد مهلة قصيرة.
+  await page.waitForTimeout(400)
 
   await openSavedList(page)
   const rows = savedList(page).getByRole("button", { name: "حذف النعوة" })
@@ -319,7 +344,7 @@ test("حذف النعوة المفتوحة لا يعيدها، ولصق نص ش�
   await savedList(page).getByRole("button", { name: "تأكيد حذف النعوة نهائياً" }).click()
   await expect(rows).toHaveCount(1)
   await page.waitForTimeout(500)
-  await openEditor(page)
+  await openEditorAtMenu(page)
   await openSavedList(page)
   await expect(rows).toHaveCount(1)
   await expect(savedList(page)).toContainText("يوسف اختبار نوري")
@@ -545,7 +570,7 @@ test("النسخة الاحتياطية تُستعاد على متصفح آخر�
   const otherContext = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: "ar", serviceWorkers: "block" })
   const other = await otherContext.newPage()
   await other.route("**/api/**", (route) => route.fulfill({ json: { ok: true } }))
-  await openEditor(other)
+  await openEditorAtMenu(other)
   await openSavedList(other)
   const input = savedList(other).getByLabel("ملف النسخة الاحتياطية")
   await input.setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") })
@@ -594,7 +619,7 @@ test.describe("شريط الموافقة على التحليلات", () => {
   test("القبول من ترويسة الإنشاء يفعّل التحليلات، وبقية الصفحات تعرض الشريط أسفلها", async ({ page }) => {
     await page.goto("/about")
     await expect(page.getByRole("dialog", { name: "الموافقة على التحليلات" })).toBeVisible()
-    await openEditor(page)
+    await openEditorAtMenu(page)
     await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0)
     await page.getByRole("region", { name: "الموافقة على التحليلات" }).getByRole("button", { name: "قبول" }).click()
     await expect(page.locator('script[src*="googletagmanager"]').first()).toBeAttached()

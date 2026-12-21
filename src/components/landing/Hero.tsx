@@ -5,7 +5,7 @@ import { Lock } from "lucide-react"
 import { LivePreview } from "@/components/landing/LivePreview"
 import { GalleryTriggerButton } from "@/components/landing/GalleryTriggerButton"
 
-const HEADLINE = "النعوة الإلكترونية — أنشئ نعوة إسلامية وشاركها في دقائق"
+const HEADLINE = "أنشئ نعوة وشاركها في دقائق"
 
 // حركة نص الهيرو CSS لا JS (راجع .hero-rise في globals.css): هذا عنصر LCP، فلا يُخفى بانتظار الترطيب.
 const riseDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties
@@ -21,7 +21,7 @@ export function Hero({ count }: { count: number }) {
             className="hero-rise rounded-full bg-(--home-accent)/10 px-4 py-1.5 text-sm text-(--home-accent)"
             style={riseDelay(60)}
           >
-            عدد النعوات المُنقذة: {count.toLocaleString("ar")}
+            عدد النعوات المُنشأة: {count.toLocaleString("ar")}
           </span>
 
           <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
@@ -33,8 +33,7 @@ export function Hero({ count }: { count: number }) {
           </h1>
 
           <p className="hero-rise max-w-xl text-lg text-(--home-muted)" style={riseDelay(420)}>
-            مجاناً وبلا تسجيل، من أي جهاز. اختر من ٧ قوالب، ثم صدّر نعوتك PNG أو PDF جاهزة
-            للطباعة والمشاركة على واتساب. التطبيق مفتوح المصدر بالكامل، ووُضع صدقة جارية.
+            مجاناً وبلا تسجيل. اختر قالباً، ثم حمّلها PDF أو صورة لواتساب.
           </p>
 
           <div className="hero-rise flex flex-col gap-3 sm:flex-row" style={riseDelay(520)}>
@@ -51,7 +50,7 @@ export function Hero({ count }: { count: number }) {
           <div className="hero-rise flex items-center gap-2 text-sm text-(--home-muted)" style={riseDelay(620)}>
             <Lock size={16} className="text-(--home-accent)" />
             <span>
-              بلا حساب أو تسجيل — عند التصدير تُحفظ نسخة من النعوة في أرشيفنا (
+              عند التصدير تُحفظ نسخة في أرشيفنا (
               <Link href="/privacy" prefetch={false} className="underline underline-offset-2">التفاصيل</Link>)
             </span>
           </div>

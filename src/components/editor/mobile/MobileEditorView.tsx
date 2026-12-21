@@ -22,6 +22,7 @@ import type { LucideProps } from "lucide-react"
 import { EditableCanvas } from "@/components/canvas/EditableCanvas"
 import { ObituaryCanvas } from "@/components/canvas/ObituaryCanvas"
 import { ResponsiveCanvasFrame } from "@/components/canvas/ResponsiveCanvasFrame"
+import { isBlankObituary } from "@/lib/drafts/useObituaryAutosave"
 import { useEditorStore } from "@/store/editorStore"
 import { relativeCategoryLabel } from "@/lib/obituary/grammar"
 import { missingEssentials, sectionStatus } from "@/lib/obituary/progress"
@@ -46,10 +47,14 @@ const CHIP_CLASS =
  * "علامة على الزر الأول" صراحة). ليس له أي أثر وظيفي، مجرّد إرشاد بصري. */
 const FIRST_STEP_NAV_ID = "static:identity"
 
-// شاشتان خارج تسلسل التالي/السابق، لأنهما أداتان لا قسمان من النعوة.
+// شاشات خارج تسلسل التالي/السابق، لأنها أدوات أو قوائم فرعية لا أقسام من النعوة.
 const PASTE_SCREEN_ID = "paste"
 const ORDER_SCREEN_ID = "order-relatives"
-const isToolScreen = (id: string | null) => id === PASTE_SCREEN_ID || id === ORDER_SCREEN_ID
+const EXTRA_SCREEN_ID = "extra-settings"
+const isToolScreen = (id: string | null) => id === PASTE_SCREEN_ID || id === ORDER_SCREEN_ID || id === EXTRA_SCREEN_ID
+
+/** أقسام نادرة الاستعمال تُجمع في القائمة تحت «إعدادات إضافية» كي تقصر شبكة القائمة. */
+const EXTRA_SECTION_IDS = new Set(["fill-gap", "custom-texts", "date-format"])
 
 export function MobileEditorView() {
   const data = useEditorStore((s) => s.data)
@@ -62,7 +67,14 @@ export function MobileEditorView() {
   // اللائحة تُفتح تلقائياً فور دخول الصفحة على الجوال (بلا حاجة لضغط الزر العائم
   // أولاً) — طُلب صراحة أن تظهر "وكأنها مفتوحة" من البداية، لا مطفأة.
   const [sheetOpen, setSheetOpen] = useState(true)
-  const [requestedId, setActiveId] = useState<string | null>(null)
+  // النعوة الفارغة تبدأ من حقل الاسم مباشرة بدل شبكة الأقسام كلها. تُقرأ draftsReady هنا لأن
+  // المحرر يُركَّب أولاً قبل الاستعادة بنعوة فارغة مؤقتاً، ثم يُعاد تركيبه بالنعوة المستعادة.
+  // على الجوال فقط: هذا العرض مخفي على سطح المكتب، وحقوله المفتوحة فيه كانت تكرّر حقول النموذج.
+  const [requestedId, setActiveId] = useState<string | null>(() => {
+    const { draftsReady, data: initial } = useEditorStore.getState()
+    const isMobile = typeof window !== "undefined" && !window.matchMedia("(min-width: 1024px)").matches
+    return isMobile && draftsReady && isBlankObituary(initial) ? FIRST_STEP_NAV_ID : null
+  })
   // آخر قسم فتحه المستخدم فعلياً — يبقى محفوظاً حتى بعد الرجوع للقائمة أو إغلاق
   // اللائحة بالكامل وإعادة فتحها، ليُعرَض عليه "أنت هنا" بدل "ابدأ هنا" فور العودة
   // (طُلب صراحة: يعرف المستخدم أين توقّف، لا يُعاد توجيهه لبداية القائمة في كل مرة).
@@ -117,10 +129,9 @@ export function MobileEditorView() {
   // فرقة "funeral") تُنقَل هنا إلى ما *بعد* فرقة الأقارب (بطلب صريح) رغم بقائها
   // مُصنَّفة بصرياً تحت "الجنازة والتعزية" في شبكة القائمة نفسها (renderMenu أدناه) —
   // الفصل هنا بين *ترتيب التنقّل التالي/السابق* و*التجميع البصري في القائمة* مقصود.
-  const AFTER_RELATIVES_FUNERAL_IDS = new Set(["fill-gap", "custom-texts", "date-format"])
   const funeralSections = staticFor("funeral")
-  const funeralBeforeRelatives = funeralSections.filter((s) => !AFTER_RELATIVES_FUNERAL_IDS.has(s.id))
-  const funeralAfterRelatives = funeralSections.filter((s) => AFTER_RELATIVES_FUNERAL_IDS.has(s.id))
+  const funeralBeforeRelatives = funeralSections.filter((s) => !EXTRA_SECTION_IDS.has(s.id))
+  const funeralAfterRelatives = funeralSections.filter((s) => EXTRA_SECTION_IDS.has(s.id))
 
   const orderedIds: string[] = [
     ...staticFor("deceased").map((s) => `static:${s.id}`),
@@ -219,13 +230,19 @@ export function MobileEditorView() {
             </div>
           )
         }
-        const sections = staticFor(group.id)
+        const sections = staticFor(group.id).filter((s) => !EXTRA_SECTION_IDS.has(s.id))
         if (sections.length === 0) return null
         return (
           <div key={group.id}>
             <p className="mb-2 text-xs font-bold text-black/70">{group.label}</p>
             <div className="grid grid-cols-4 gap-2.5">
               {sections.map((s) => renderChip(`static:${s.id}`, s.icon, s.title))}
+              {group.id === "funeral" && funeralAfterRelatives.length > 0 && (
+                <button type="button" className={CHIP_CLASS} onClick={() => setActiveId(EXTRA_SCREEN_ID)}>
+                  <SlidersHorizontal size={18} className="text-accent" />
+                  <span className="line-clamp-2">إعدادات إضافية</span>
+                </button>
+              )}
             </div>
           </div>
         )
@@ -248,6 +265,14 @@ export function MobileEditorView() {
       />
     )
     onBack = backToMenu
+  } else if (activeId === EXTRA_SCREEN_ID) {
+    sheetTitle = "إعدادات إضافية"
+    sheetBody = (
+      <div className="grid grid-cols-4 gap-2.5">
+        {funeralAfterRelatives.map((s) => renderChip(`static:${s.id}`, s.icon, s.title))}
+      </div>
+    )
+    onBack = backToMenu
   } else if (activeId === ORDER_SCREEN_ID) {
     sheetTitle = "ترتيب الفئات"
     sheetBody = <RelativeGroupsOrder />
@@ -266,7 +291,7 @@ export function MobileEditorView() {
       const Content = section.Content
       sheetTitle = section.title
       sheetBody = <Content />
-      onBack = backToMenu
+      onBack = EXTRA_SECTION_IDS.has(id) ? () => setActiveId(EXTRA_SCREEN_ID) : backToMenu
     }
   } else if (activeId?.startsWith("relative:")) {
     const groupId = activeId.slice("relative:".length)
