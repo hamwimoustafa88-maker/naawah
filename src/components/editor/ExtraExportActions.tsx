@@ -4,49 +4,16 @@
 
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Check, Copy, Link2, ListChecks, Loader2, X } from "lucide-react"
+import { Check, Copy, Link2, ListChecks, Loader2, MonitorSmartphone, X } from "lucide-react"
 import { Button } from "@/components/ui/Button"
+import { QrCode } from "@/components/ui/QrCode"
+import { EditLinkDialog } from "@/components/editor/EditLinkDialog"
 import { ReviewDialog } from "@/components/editor/ReviewDialog"
 import type { EditTarget } from "@/components/editor/revealSection"
 import { useGuardedExport } from "@/components/editor/useGuardedExport"
 import { obituaryText } from "@/lib/obituary/render"
 import { getTemplate } from "@/lib/templates/registry"
 import { useEditorStore } from "@/store/editorStore"
-
-const QR_QUIET_ZONE = 4
-
-function QrCode({ value }: { value: string }) {
-  const [matrix, setMatrix] = useState<{ size: number; path: string } | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    // المكتبة لا تلزم إلا من ينشئ رابطاً، فلا تدخل حزمة المحرر الأساسية.
-    void import("qrcode-generator").then(({ default: qrcode }) => {
-      if (cancelled) return
-      const qr = qrcode(0, "M")
-      qr.addData(value)
-      qr.make()
-      const count = qr.getModuleCount()
-      let path = ""
-      for (let row = 0; row < count; row++) {
-        for (let col = 0; col < count; col++) {
-          if (qr.isDark(row, col)) path += `M${col + QR_QUIET_ZONE} ${row + QR_QUIET_ZONE}h1v1h-1z`
-        }
-      }
-      setMatrix({ size: count + QR_QUIET_ZONE * 2, path })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [value])
-
-  if (!matrix) return <div className="h-44 w-44" />
-  return (
-    <svg role="img" aria-label="رمز QR لرابط النعوة" viewBox={`0 0 ${matrix.size} ${matrix.size}`} className="h-44 w-44 bg-white">
-      <path d={matrix.path} fill="#000" />
-    </svg>
-  )
-}
 
 function PublicLinkDialog({ link, deceasedName, onClose }: { link: string; deceasedName: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -72,7 +39,7 @@ function PublicLinkDialog({ link, deceasedName, onClose }: { link: string; decea
             <X size={18} />
           </button>
         </div>
-        <QrCode value={link} />
+        <QrCode value={link} label="رمز QR لرابط النعوة" />
         <input readOnly dir="ltr" value={link} aria-label="الرابط" onFocus={(e) => e.target.select()} className="w-full rounded-lg border border-black/25 px-3 py-2 text-xs" />
         <div className="flex w-full gap-2">
           <Button onClick={copy} variant="secondary" size="md" className="flex-1">
@@ -125,6 +92,7 @@ function CopyTextButton() {
 
 export function ExtraExportActions({ onEdit }: { onEdit: (target: EditTarget) => void }) {
   const [reviewing, setReviewing] = useState(false)
+  const [editLinkOpen, setEditLinkOpen] = useState(false)
   const deceasedName = useEditorStore((s) => s.data.deceased.name)
   const { busy, error, run, dialog, publicLink, clearPublicLink } = useGuardedExport()
 
@@ -140,10 +108,15 @@ export function ExtraExportActions({ onEdit }: { onEdit: (target: EditTarget) =>
           {busy === "link" ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
           رابط ورمز QR
         </Button>
+        <Button onClick={() => setEditLinkOpen(true)} variant="outline" size="sm" title="رابط خاص يفتح هذه النعوة على هاتف أو كمبيوتر آخر لإكمال تعديلها" className={ACTION_CLASS}>
+          <MonitorSmartphone size={16} />
+          التعديل من جهاز آخر
+        </Button>
       </div>
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
       {dialog}
       {reviewing && <ReviewDialog onEdit={onEdit} onClose={() => setReviewing(false)} />}
+      {editLinkOpen && <EditLinkDialog onClose={() => setEditLinkOpen(false)} />}
       {publicLink && <PublicLinkDialog link={publicLink} deceasedName={deceasedName} onClose={clearPublicLink} />}
     </div>
   )

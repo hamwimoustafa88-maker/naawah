@@ -40,22 +40,48 @@ async function runInStore<T>(mode: IDBTransactionMode, action: (store: IDBObject
   }
 }
 
+/**
+ * وضع Lockdown في iPhone يلغي IndexedDB، فكانت النعوة تضيع مع إغلاق الصفحة. localStorage أصغر
+ * بكثير لكنه يسع النصوص دائماً، وصورة معقولة الحجم.
+ */
+const usesLocalStorage = () => typeof indexedDB === "undefined"
+const LOCAL_PREFIX = "naawah-obituary:"
+
+const readLocal = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null") as SavedObituary | null
+
+function saveLocal(obituary: SavedObituary) {
+  const key = LOCAL_PREFIX + obituary.id
+  try {
+    localStorage.setItem(key, JSON.stringify(obituary))
+  } catch (err) {
+    // الصورة أكبر من المساحة: يُحفظ النص بلا صورة، ويبقى الخطأ ظاهراً للمستخدم.
+    const { photoDataUrl, ...deceased } = obituary.data.deceased
+    if (photoDataUrl) localStorage.setItem(key, JSON.stringify({ ...obituary, data: { ...obituary.data, deceased } }))
+    throw err
+  }
+}
+
 /** كل النعوات المحفوظة، الأحدث استعمالاً أولاً. */
 export async function listSavedObituaries(): Promise<SavedObituary[]> {
-  const all = await runInStore<SavedObituary[]>("readonly", (store) => store.getAll())
+  const all = usesLocalStorage()
+    ? Object.keys(localStorage).filter((key) => key.startsWith(LOCAL_PREFIX)).map(readLocal).filter((item) => item !== null)
+    : await runInStore<SavedObituary[]>("readonly", (store) => store.getAll())
   return all.sort((a, b) => b.lastUsedAt - a.lastUsedAt)
 }
 
-export function getSavedObituary(id: string): Promise<SavedObituary | undefined> {
+export async function getSavedObituary(id: string): Promise<SavedObituary | undefined> {
+  if (usesLocalStorage()) return readLocal(LOCAL_PREFIX + id) ?? undefined
   return runInStore<SavedObituary | undefined>("readonly", (store) => store.get(id))
 }
 
 export async function saveObituary(obituary: SavedObituary): Promise<void> {
-  await runInStore("readwrite", (store) => store.put(obituary))
+  if (usesLocalStorage()) saveLocal(obituary)
+  else await runInStore("readwrite", (store) => store.put(obituary))
 }
 
 export async function deleteSavedObituary(id: string): Promise<void> {
-  await runInStore("readwrite", (store) => store.delete(id))
+  if (usesLocalStorage()) localStorage.removeItem(LOCAL_PREFIX + id)
+  else await runInStore("readwrite", (store) => store.delete(id))
 }
 
 let durableStorageRequested = false

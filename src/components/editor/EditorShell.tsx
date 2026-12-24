@@ -5,6 +5,7 @@ import { EditableCanvas } from "@/components/canvas/EditableCanvas"
 import { ObituaryCanvas } from "@/components/canvas/ObituaryCanvas"
 import { useObituaryAutosave } from "@/lib/drafts/useObituaryAutosave"
 import { useObituaryHistory } from "@/lib/drafts/useObituaryHistory"
+import { useDraftSyncEngine } from "@/lib/sync/useDraftSyncEngine"
 import { ResponsiveCanvasFrame } from "@/components/canvas/ResponsiveCanvasFrame"
 import { useEditorStore } from "@/store/editorStore"
 import { A4_HEIGHT_PX, A4_WIDTH_PX } from "@/lib/obituary/pageSize"
@@ -64,6 +65,7 @@ export function EditorShell() {
 
   useObituaryAutosave()
   useObituaryHistory()
+  useDraftSyncEngine()
 
   // key إلزامي: مكوّنات كثيرة تشتق حالتها المحلية من البيانات عند التركيب فقط (سطر
   // الزوج المطوي، الحقول المخصّصة…)، فبلا إعادة تركيب تظهر النعوة المستعادة بحقول مطوية.

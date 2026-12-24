@@ -5,6 +5,7 @@ import { ServiceWorkerRegister } from "@/components/common/ServiceWorkerRegister
 import {
   Amiri, Amiri_Quran, Aref_Ruqaa_Ink, Cairo, Reem_Kufi_Ink, Scheherazade_New, Tajawal,
 } from "next/font/google"
+import { EDIT_KEY_SCRIPT } from "@/lib/sync/editLinks"
 import { THEME_INIT_SCRIPT } from "@/lib/theme/initScript"
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_TITLE_DEFAULT, SITE_KEYWORDS } from "@/lib/seo/site"
 import "./globals.css"
@@ -112,6 +113,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             تحذير "hydration mismatch" حقيقي رغم أن السلوك صحيح تماماً ومقصود. */}
         <Script id="theme-init" strategy="beforeInteractive">
           {THEME_INIT_SCRIPT}
+        </Script>
+        <Script id="edit-key" strategy="beforeInteractive">
+          {EDIT_KEY_SCRIPT}
         </Script>
         {children}
         <ServiceWorkerRegister />

@@ -10,6 +10,7 @@ import { archiveExport } from "@/lib/export/archive"
 import { downloadBlob } from "@/lib/export/download"
 import { withFrozenCopy } from "@/lib/export/frozenCopy"
 import type { ObituaryData } from "@/lib/obituary/types"
+import { ensureFileReader } from "@/lib/utils/blobDataUrl"
 
 export type ExportKind = "png" | "pdf" | "share" | "print"
 
@@ -47,6 +48,7 @@ function styleProperties(): string[] {
 /** PNG بلا فقدان — للتحميل المباشر وللمشاركة. */
 async function capturePngBlob(): Promise<Blob> {
   const node = await getCanvasNode()
+  ensureFileReader()
   const { toBlob } = await import("html-to-image")
   const blob = await withFrozenCopy(node, (copy) =>
     toBlob(copy, { pixelRatio: 3, cacheBust: true, includeStyleProperties: styleProperties() })
@@ -66,6 +68,7 @@ async function capturePngBlob(): Promise<Blob> {
 async function captureJpeg(templateId: string, pixelRatio = 3): Promise<string> {
   const node = await getCanvasNode()
   const backgroundColor = getTemplate(templateId).tokens.bg
+  ensureFileReader()
   const { toJpeg } = await import("html-to-image")
   return withFrozenCopy(node, (copy) =>
     toJpeg(copy, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor, includeStyleProperties: styleProperties() })
@@ -122,11 +125,31 @@ async function archiveAfterExport(data: ObituaryData, archiveKey: string, kind: 
   }
 }
 
-export async function exportPng(data: ObituaryData, archiveKey: string) {
+/** صورة جاهزة تُعرض للضغط المطوّل، في هاتف لا يتيح متصفحه المشاركة. */
+export interface ReadyImage {
+  kind: "image"
+  url: string
+  download: () => void
+}
+
+/**
+ * هاتف بلا مشاركة ملفات (وضع Lockdown في iPhone مثلاً): الملف المحمَّل يذهب إلى تطبيق «الملفات» لا
+ * إلى الصور، فلا يجده المستخدم عند الإرسال في واتساب. الصورة الظاهرة تُحفظ بالضغط المطوّل عليها.
+ */
+function readyImageOnPhone(blob: Blob, filename: string): ReadyImage | undefined {
+  const canShareImage = navigator.canShare?.({ files: [new File([blob], filename, { type: "image/png" })] })
+  if (canShareImage || !matchMedia("(pointer: coarse)").matches) return undefined
+  return { kind: "image", url: URL.createObjectURL(blob), download: () => downloadBlob(blob, filename) }
+}
+
+export async function exportPng(data: ObituaryData, archiveKey: string): Promise<ReadyImage | undefined> {
   const blob = await capturePngBlob()
-  downloadBlob(blob, buildFileName(data.deceased.name, "png"))
+  const filename = buildFileName(data.deceased.name, "png")
+  const readyImage = readyImageOnPhone(blob, filename)
+  if (!readyImage) downloadBlob(blob, filename)
   void notifyStats(data)
   void archiveAfterExport(data, archiveKey, "png")
+  return readyImage
 }
 
 export async function exportPdf(data: ObituaryData, archiveKey: string) {
@@ -196,13 +219,14 @@ export async function createPublicLink(data: ObituaryData, archiveKey: string): 
  */
 /** الصورة جاهزة لكن المتصفح رفض فتح المشاركة لأن نقرة المستخدم قديمة، فيلزم نقرة جديدة. */
 export interface ReadyShare {
+  kind: "share"
   share: () => Promise<void>
   download: () => void
 }
 
 const isShareRejection = (err: unknown, name: "AbortError" | "NotAllowedError") => err instanceof DOMException && err.name === name
 
-export async function exportShare(data: ObituaryData, archiveKey: string): Promise<ReadyShare | undefined> {
+export async function exportShare(data: ObituaryData, archiveKey: string): Promise<ReadyShare | ReadyImage | undefined> {
   const blob = await capturePngBlob()
   const filename = buildFileName(data.deceased.name, "png")
   const file = new File([blob], filename, { type: "image/png" })
@@ -213,6 +237,11 @@ export async function exportShare(data: ObituaryData, archiveKey: string): Promi
   const download = () => {
     downloadBlob(blob, filename)
     finish()
+  }
+  const readyImage = readyImageOnPhone(blob, filename)
+  if (readyImage) {
+    finish()
+    return readyImage
   }
   if (!navigator.canShare?.({ files: [file] })) {
     download()
@@ -232,7 +261,7 @@ export async function exportShare(data: ObituaryData, archiveKey: string): Promi
     await share()
   } catch (err) {
     // المتصفح يقبل المشاركة لثوانٍ بعد النقرة فقط، والهاتف البطيء قد يتجاوزها أثناء تجهيز الصورة.
-    if (isShareRejection(err, "NotAllowedError")) return { share, download }
+    if (isShareRejection(err, "NotAllowedError")) return { kind: "share", share, download }
     throw err
   }
 }

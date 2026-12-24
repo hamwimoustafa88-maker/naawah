@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { isDifferentPerson } from "@/lib/drafts/samePerson"
 import { deleteSavedObituary, getSavedObituary, listSavedObituaries, requestDurableStorage, saveObituary } from "@/lib/drafts/savedObituaries"
+import { queueDraftSend } from "@/lib/sync/draftSync"
 import { deceasedNameLine } from "@/lib/obituary/render"
 import type { ObituaryData } from "@/lib/obituary/types"
 import { createEmptyData, useEditorStore, withDefaultDates } from "@/store/editorStore"
@@ -70,6 +71,7 @@ export function useObituaryAutosave() {
       }
       if (id === getState().archiveKey) setStartBlank(false)
       lastSavedAt = Date.now()
+      queueDraftSend(id, data)
       saveObituary({ id, data, lastUsedAt: lastSavedAt })
         .then(() => {
           setState({ draftSaveFailed: false })
@@ -180,7 +182,9 @@ export function useObituaryAutosave() {
       }
       if (state.data === previous.data) return
       scheduleSave()
-      if (state.data.deceased.name === settled?.data.deceased.name) settled = { id: state.archiveKey, data: state.data }
+      // نسخة من تبويب أو جهاز آخر: اسمها تصحيح وصل مكتملاً، لا نعوة شخص آخر كُتبت هنا.
+      if (state.mountKey !== previous.mountKey) settled = state.data.deceased.name.trim() ? { id: state.archiveKey, data: state.data } : undefined
+      else if (state.data.deceased.name === settled?.data.deceased.name) settled = { id: state.archiveKey, data: state.data }
       // اللصق والتراجع يغيّران الاسم بلا دخول حقله، فلا مغادرة تُنتظر. بعد انتهاء هذا التحديث لا داخله.
       else if (!isEditingName()) queueMicrotask(settleName)
     })
@@ -231,6 +235,7 @@ export async function mergeIntoPrevious(): Promise<void> {
   const { archiveKey, data, keptPrevious, savedIds } = useEditorStore.getState()
   if (!keptPrevious) return
   useEditorStore.setState({ archiveKey: keptPrevious.id, keptPrevious: null, savedIds: savedIds.filter((id) => id !== archiveKey) })
+  queueDraftSend(keptPrevious.id, data)
   await saveObituary({ id: keptPrevious.id, data, lastUsedAt: Date.now() })
   await deleteSavedObituary(archiveKey)
 }

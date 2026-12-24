@@ -23,6 +23,14 @@ function warmExportChunks() {
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return
+    // وضع Lockdown في iPhone يلغي caches: يُزال عامل سابق بقي مسجَّلاً ولا يُسجَّل جديد (راجع sw.js).
+    if (!("caches" in window)) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => registrations.forEach((registration) => void registration.unregister()))
+        .catch(() => {})
+      return
+    }
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .then(() => navigator.serviceWorker.ready)

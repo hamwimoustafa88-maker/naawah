@@ -35,6 +35,12 @@ export type ContactMessage = $Result.DefaultSelection<Prisma.$ContactMessagePayl
  * تصدير نفس النعوة بدل تكرارها (archiveKey يمنع التكرار — راجع src/app/api/archive/route.ts).
  */
 export type ArchivedObituary = $Result.DefaultSelection<Prisma.$ArchivedObituaryPayload>
+/**
+ * Model SharedDraft
+ * نعوة تُعدَّل من أكثر من جهاز عبر رابط تعديل. المحتوى مشفّر في المتصفح، ومفتاحه في
+ * الرابط بعد # فلا يصل إلى الخادم أبداً (راجع src/lib/sync/draftCrypto.ts).
+ */
+export type SharedDraft = $Result.DefaultSelection<Prisma.$SharedDraftPayload>
 
 /**
  * ##  Prisma Client ʲˢ
@@ -196,6 +202,16 @@ export class PrismaClient<
     * ```
     */
   get archivedObituary(): Prisma.ArchivedObituaryDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.sharedDraft`: Exposes CRUD operations for the **SharedDraft** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SharedDrafts
+    * const sharedDrafts = await prisma.sharedDraft.findMany()
+    * ```
+    */
+  get sharedDraft(): Prisma.SharedDraftDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -646,7 +662,8 @@ export namespace Prisma {
     ObituaryStat: 'ObituaryStat',
     Template: 'Template',
     ContactMessage: 'ContactMessage',
-    ArchivedObituary: 'ArchivedObituary'
+    ArchivedObituary: 'ArchivedObituary',
+    SharedDraft: 'SharedDraft'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -662,7 +679,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "obituaryStat" | "template" | "contactMessage" | "archivedObituary"
+      modelProps: "obituaryStat" | "template" | "contactMessage" | "archivedObituary" | "sharedDraft"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -962,6 +979,80 @@ export namespace Prisma {
           }
         }
       }
+      SharedDraft: {
+        payload: Prisma.$SharedDraftPayload<ExtArgs>
+        fields: Prisma.SharedDraftFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SharedDraftFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SharedDraftFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          findFirst: {
+            args: Prisma.SharedDraftFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SharedDraftFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          findMany: {
+            args: Prisma.SharedDraftFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>[]
+          }
+          create: {
+            args: Prisma.SharedDraftCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          createMany: {
+            args: Prisma.SharedDraftCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SharedDraftCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>[]
+          }
+          delete: {
+            args: Prisma.SharedDraftDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          update: {
+            args: Prisma.SharedDraftUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          deleteMany: {
+            args: Prisma.SharedDraftDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SharedDraftUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SharedDraftUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>[]
+          }
+          upsert: {
+            args: Prisma.SharedDraftUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SharedDraftPayload>
+          }
+          aggregate: {
+            args: Prisma.SharedDraftAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSharedDraft>
+          }
+          groupBy: {
+            args: Prisma.SharedDraftGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SharedDraftGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SharedDraftCountArgs<ExtArgs>
+            result: $Utils.Optional<SharedDraftCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -1089,6 +1180,7 @@ export namespace Prisma {
     template?: TemplateOmit
     contactMessage?: ContactMessageOmit
     archivedObituary?: ArchivedObituaryOmit
+    sharedDraft?: SharedDraftOmit
   }
 
   /* Types for Logging */
@@ -5440,6 +5532,1062 @@ export namespace Prisma {
 
 
   /**
+   * Model SharedDraft
+   */
+
+  export type AggregateSharedDraft = {
+    _count: SharedDraftCountAggregateOutputType | null
+    _avg: SharedDraftAvgAggregateOutputType | null
+    _sum: SharedDraftSumAggregateOutputType | null
+    _min: SharedDraftMinAggregateOutputType | null
+    _max: SharedDraftMaxAggregateOutputType | null
+  }
+
+  export type SharedDraftAvgAggregateOutputType = {
+    version: number | null
+  }
+
+  export type SharedDraftSumAggregateOutputType = {
+    version: number | null
+  }
+
+  export type SharedDraftMinAggregateOutputType = {
+    id: string | null
+    ciphertext: Bytes | null
+    version: number | null
+    ipHash: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SharedDraftMaxAggregateOutputType = {
+    id: string | null
+    ciphertext: Bytes | null
+    version: number | null
+    ipHash: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SharedDraftCountAggregateOutputType = {
+    id: number
+    ciphertext: number
+    version: number
+    ipHash: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type SharedDraftAvgAggregateInputType = {
+    version?: true
+  }
+
+  export type SharedDraftSumAggregateInputType = {
+    version?: true
+  }
+
+  export type SharedDraftMinAggregateInputType = {
+    id?: true
+    ciphertext?: true
+    version?: true
+    ipHash?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SharedDraftMaxAggregateInputType = {
+    id?: true
+    ciphertext?: true
+    version?: true
+    ipHash?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SharedDraftCountAggregateInputType = {
+    id?: true
+    ciphertext?: true
+    version?: true
+    ipHash?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type SharedDraftAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SharedDraft to aggregate.
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SharedDrafts to fetch.
+     */
+    orderBy?: SharedDraftOrderByWithRelationInput | SharedDraftOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SharedDraftWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SharedDrafts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SharedDrafts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SharedDrafts
+    **/
+    _count?: true | SharedDraftCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: SharedDraftAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: SharedDraftSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SharedDraftMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SharedDraftMaxAggregateInputType
+  }
+
+  export type GetSharedDraftAggregateType<T extends SharedDraftAggregateArgs> = {
+        [P in keyof T & keyof AggregateSharedDraft]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSharedDraft[P]>
+      : GetScalarType<T[P], AggregateSharedDraft[P]>
+  }
+
+
+
+
+  export type SharedDraftGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SharedDraftWhereInput
+    orderBy?: SharedDraftOrderByWithAggregationInput | SharedDraftOrderByWithAggregationInput[]
+    by: SharedDraftScalarFieldEnum[] | SharedDraftScalarFieldEnum
+    having?: SharedDraftScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SharedDraftCountAggregateInputType | true
+    _avg?: SharedDraftAvgAggregateInputType
+    _sum?: SharedDraftSumAggregateInputType
+    _min?: SharedDraftMinAggregateInputType
+    _max?: SharedDraftMaxAggregateInputType
+  }
+
+  export type SharedDraftGroupByOutputType = {
+    id: string
+    ciphertext: Bytes
+    version: number
+    ipHash: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: SharedDraftCountAggregateOutputType | null
+    _avg: SharedDraftAvgAggregateOutputType | null
+    _sum: SharedDraftSumAggregateOutputType | null
+    _min: SharedDraftMinAggregateOutputType | null
+    _max: SharedDraftMaxAggregateOutputType | null
+  }
+
+  type GetSharedDraftGroupByPayload<T extends SharedDraftGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SharedDraftGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SharedDraftGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SharedDraftGroupByOutputType[P]>
+            : GetScalarType<T[P], SharedDraftGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SharedDraftSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ciphertext?: boolean
+    version?: boolean
+    ipHash?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["sharedDraft"]>
+
+  export type SharedDraftSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ciphertext?: boolean
+    version?: boolean
+    ipHash?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["sharedDraft"]>
+
+  export type SharedDraftSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ciphertext?: boolean
+    version?: boolean
+    ipHash?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["sharedDraft"]>
+
+  export type SharedDraftSelectScalar = {
+    id?: boolean
+    ciphertext?: boolean
+    version?: boolean
+    ipHash?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type SharedDraftOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "ciphertext" | "version" | "ipHash" | "createdAt" | "updatedAt", ExtArgs["result"]["sharedDraft"]>
+
+  export type $SharedDraftPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SharedDraft"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      /**
+       * مشتق من مفتاح الرابط باتجاه واحد، فلا يُستخرج المفتاح منه.
+       */
+      id: string
+      ciphertext: Prisma.Bytes
+      /**
+       * تزيد مع كل حفظ، وبها يُكشف تعديل جهازين معاً بدل أن يمحو أحدهما الآخر.
+       */
+      version: number
+      ipHash: string | null
+      createdAt: Date
+      /**
+       * يُحذف الصف بعد مدة بلا تعديل — راجع src/app/api/drafts/[id]/route.ts.
+       */
+      updatedAt: Date
+    }, ExtArgs["result"]["sharedDraft"]>
+    composites: {}
+  }
+
+  type SharedDraftGetPayload<S extends boolean | null | undefined | SharedDraftDefaultArgs> = $Result.GetResult<Prisma.$SharedDraftPayload, S>
+
+  type SharedDraftCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SharedDraftFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SharedDraftCountAggregateInputType | true
+    }
+
+  export interface SharedDraftDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SharedDraft'], meta: { name: 'SharedDraft' } }
+    /**
+     * Find zero or one SharedDraft that matches the filter.
+     * @param {SharedDraftFindUniqueArgs} args - Arguments to find a SharedDraft
+     * @example
+     * // Get one SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SharedDraftFindUniqueArgs>(args: SelectSubset<T, SharedDraftFindUniqueArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SharedDraft that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SharedDraftFindUniqueOrThrowArgs} args - Arguments to find a SharedDraft
+     * @example
+     * // Get one SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SharedDraftFindUniqueOrThrowArgs>(args: SelectSubset<T, SharedDraftFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SharedDraft that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftFindFirstArgs} args - Arguments to find a SharedDraft
+     * @example
+     * // Get one SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SharedDraftFindFirstArgs>(args?: SelectSubset<T, SharedDraftFindFirstArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SharedDraft that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftFindFirstOrThrowArgs} args - Arguments to find a SharedDraft
+     * @example
+     * // Get one SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SharedDraftFindFirstOrThrowArgs>(args?: SelectSubset<T, SharedDraftFindFirstOrThrowArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SharedDrafts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SharedDrafts
+     * const sharedDrafts = await prisma.sharedDraft.findMany()
+     * 
+     * // Get first 10 SharedDrafts
+     * const sharedDrafts = await prisma.sharedDraft.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const sharedDraftWithIdOnly = await prisma.sharedDraft.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SharedDraftFindManyArgs>(args?: SelectSubset<T, SharedDraftFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SharedDraft.
+     * @param {SharedDraftCreateArgs} args - Arguments to create a SharedDraft.
+     * @example
+     * // Create one SharedDraft
+     * const SharedDraft = await prisma.sharedDraft.create({
+     *   data: {
+     *     // ... data to create a SharedDraft
+     *   }
+     * })
+     * 
+     */
+    create<T extends SharedDraftCreateArgs>(args: SelectSubset<T, SharedDraftCreateArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SharedDrafts.
+     * @param {SharedDraftCreateManyArgs} args - Arguments to create many SharedDrafts.
+     * @example
+     * // Create many SharedDrafts
+     * const sharedDraft = await prisma.sharedDraft.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SharedDraftCreateManyArgs>(args?: SelectSubset<T, SharedDraftCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SharedDrafts and returns the data saved in the database.
+     * @param {SharedDraftCreateManyAndReturnArgs} args - Arguments to create many SharedDrafts.
+     * @example
+     * // Create many SharedDrafts
+     * const sharedDraft = await prisma.sharedDraft.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SharedDrafts and only return the `id`
+     * const sharedDraftWithIdOnly = await prisma.sharedDraft.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SharedDraftCreateManyAndReturnArgs>(args?: SelectSubset<T, SharedDraftCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SharedDraft.
+     * @param {SharedDraftDeleteArgs} args - Arguments to delete one SharedDraft.
+     * @example
+     * // Delete one SharedDraft
+     * const SharedDraft = await prisma.sharedDraft.delete({
+     *   where: {
+     *     // ... filter to delete one SharedDraft
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SharedDraftDeleteArgs>(args: SelectSubset<T, SharedDraftDeleteArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SharedDraft.
+     * @param {SharedDraftUpdateArgs} args - Arguments to update one SharedDraft.
+     * @example
+     * // Update one SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SharedDraftUpdateArgs>(args: SelectSubset<T, SharedDraftUpdateArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SharedDrafts.
+     * @param {SharedDraftDeleteManyArgs} args - Arguments to filter SharedDrafts to delete.
+     * @example
+     * // Delete a few SharedDrafts
+     * const { count } = await prisma.sharedDraft.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SharedDraftDeleteManyArgs>(args?: SelectSubset<T, SharedDraftDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SharedDrafts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SharedDrafts
+     * const sharedDraft = await prisma.sharedDraft.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SharedDraftUpdateManyArgs>(args: SelectSubset<T, SharedDraftUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SharedDrafts and returns the data updated in the database.
+     * @param {SharedDraftUpdateManyAndReturnArgs} args - Arguments to update many SharedDrafts.
+     * @example
+     * // Update many SharedDrafts
+     * const sharedDraft = await prisma.sharedDraft.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SharedDrafts and only return the `id`
+     * const sharedDraftWithIdOnly = await prisma.sharedDraft.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SharedDraftUpdateManyAndReturnArgs>(args: SelectSubset<T, SharedDraftUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SharedDraft.
+     * @param {SharedDraftUpsertArgs} args - Arguments to update or create a SharedDraft.
+     * @example
+     * // Update or create a SharedDraft
+     * const sharedDraft = await prisma.sharedDraft.upsert({
+     *   create: {
+     *     // ... data to create a SharedDraft
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SharedDraft we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SharedDraftUpsertArgs>(args: SelectSubset<T, SharedDraftUpsertArgs<ExtArgs>>): Prisma__SharedDraftClient<$Result.GetResult<Prisma.$SharedDraftPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SharedDrafts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftCountArgs} args - Arguments to filter SharedDrafts to count.
+     * @example
+     * // Count the number of SharedDrafts
+     * const count = await prisma.sharedDraft.count({
+     *   where: {
+     *     // ... the filter for the SharedDrafts we want to count
+     *   }
+     * })
+    **/
+    count<T extends SharedDraftCountArgs>(
+      args?: Subset<T, SharedDraftCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SharedDraftCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SharedDraft.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SharedDraftAggregateArgs>(args: Subset<T, SharedDraftAggregateArgs>): Prisma.PrismaPromise<GetSharedDraftAggregateType<T>>
+
+    /**
+     * Group by SharedDraft.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SharedDraftGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SharedDraftGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SharedDraftGroupByArgs['orderBy'] }
+        : { orderBy?: SharedDraftGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SharedDraftGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSharedDraftGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SharedDraft model
+   */
+  readonly fields: SharedDraftFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SharedDraft.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SharedDraftClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SharedDraft model
+   */
+  interface SharedDraftFieldRefs {
+    readonly id: FieldRef<"SharedDraft", 'String'>
+    readonly ciphertext: FieldRef<"SharedDraft", 'Bytes'>
+    readonly version: FieldRef<"SharedDraft", 'Int'>
+    readonly ipHash: FieldRef<"SharedDraft", 'String'>
+    readonly createdAt: FieldRef<"SharedDraft", 'DateTime'>
+    readonly updatedAt: FieldRef<"SharedDraft", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SharedDraft findUnique
+   */
+  export type SharedDraftFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter, which SharedDraft to fetch.
+     */
+    where: SharedDraftWhereUniqueInput
+  }
+
+  /**
+   * SharedDraft findUniqueOrThrow
+   */
+  export type SharedDraftFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter, which SharedDraft to fetch.
+     */
+    where: SharedDraftWhereUniqueInput
+  }
+
+  /**
+   * SharedDraft findFirst
+   */
+  export type SharedDraftFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter, which SharedDraft to fetch.
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SharedDrafts to fetch.
+     */
+    orderBy?: SharedDraftOrderByWithRelationInput | SharedDraftOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SharedDrafts.
+     */
+    cursor?: SharedDraftWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SharedDrafts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SharedDrafts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SharedDrafts.
+     */
+    distinct?: SharedDraftScalarFieldEnum | SharedDraftScalarFieldEnum[]
+  }
+
+  /**
+   * SharedDraft findFirstOrThrow
+   */
+  export type SharedDraftFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter, which SharedDraft to fetch.
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SharedDrafts to fetch.
+     */
+    orderBy?: SharedDraftOrderByWithRelationInput | SharedDraftOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SharedDrafts.
+     */
+    cursor?: SharedDraftWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SharedDrafts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SharedDrafts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SharedDrafts.
+     */
+    distinct?: SharedDraftScalarFieldEnum | SharedDraftScalarFieldEnum[]
+  }
+
+  /**
+   * SharedDraft findMany
+   */
+  export type SharedDraftFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter, which SharedDrafts to fetch.
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SharedDrafts to fetch.
+     */
+    orderBy?: SharedDraftOrderByWithRelationInput | SharedDraftOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SharedDrafts.
+     */
+    cursor?: SharedDraftWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SharedDrafts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SharedDrafts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SharedDrafts.
+     */
+    distinct?: SharedDraftScalarFieldEnum | SharedDraftScalarFieldEnum[]
+  }
+
+  /**
+   * SharedDraft create
+   */
+  export type SharedDraftCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * The data needed to create a SharedDraft.
+     */
+    data: XOR<SharedDraftCreateInput, SharedDraftUncheckedCreateInput>
+  }
+
+  /**
+   * SharedDraft createMany
+   */
+  export type SharedDraftCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SharedDrafts.
+     */
+    data: SharedDraftCreateManyInput | SharedDraftCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SharedDraft createManyAndReturn
+   */
+  export type SharedDraftCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * The data used to create many SharedDrafts.
+     */
+    data: SharedDraftCreateManyInput | SharedDraftCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SharedDraft update
+   */
+  export type SharedDraftUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * The data needed to update a SharedDraft.
+     */
+    data: XOR<SharedDraftUpdateInput, SharedDraftUncheckedUpdateInput>
+    /**
+     * Choose, which SharedDraft to update.
+     */
+    where: SharedDraftWhereUniqueInput
+  }
+
+  /**
+   * SharedDraft updateMany
+   */
+  export type SharedDraftUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SharedDrafts.
+     */
+    data: XOR<SharedDraftUpdateManyMutationInput, SharedDraftUncheckedUpdateManyInput>
+    /**
+     * Filter which SharedDrafts to update
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * Limit how many SharedDrafts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SharedDraft updateManyAndReturn
+   */
+  export type SharedDraftUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * The data used to update SharedDrafts.
+     */
+    data: XOR<SharedDraftUpdateManyMutationInput, SharedDraftUncheckedUpdateManyInput>
+    /**
+     * Filter which SharedDrafts to update
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * Limit how many SharedDrafts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SharedDraft upsert
+   */
+  export type SharedDraftUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * The filter to search for the SharedDraft to update in case it exists.
+     */
+    where: SharedDraftWhereUniqueInput
+    /**
+     * In case the SharedDraft found by the `where` argument doesn't exist, create a new SharedDraft with this data.
+     */
+    create: XOR<SharedDraftCreateInput, SharedDraftUncheckedCreateInput>
+    /**
+     * In case the SharedDraft was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SharedDraftUpdateInput, SharedDraftUncheckedUpdateInput>
+  }
+
+  /**
+   * SharedDraft delete
+   */
+  export type SharedDraftDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+    /**
+     * Filter which SharedDraft to delete.
+     */
+    where: SharedDraftWhereUniqueInput
+  }
+
+  /**
+   * SharedDraft deleteMany
+   */
+  export type SharedDraftDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SharedDrafts to delete
+     */
+    where?: SharedDraftWhereInput
+    /**
+     * Limit how many SharedDrafts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SharedDraft without action
+   */
+  export type SharedDraftDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SharedDraft
+     */
+    select?: SharedDraftSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SharedDraft
+     */
+    omit?: SharedDraftOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -5511,6 +6659,18 @@ export namespace Prisma {
   };
 
   export type ArchivedObituaryScalarFieldEnum = (typeof ArchivedObituaryScalarFieldEnum)[keyof typeof ArchivedObituaryScalarFieldEnum]
+
+
+  export const SharedDraftScalarFieldEnum: {
+    id: 'id',
+    ciphertext: 'ciphertext',
+    version: 'version',
+    ipHash: 'ipHash',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type SharedDraftScalarFieldEnum = (typeof SharedDraftScalarFieldEnum)[keyof typeof SharedDraftScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -5588,6 +6748,20 @@ export namespace Prisma {
    * Reference to a field of type 'Int[]'
    */
   export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'Bytes'
+   */
+  export type BytesFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Bytes'>
+    
+
+
+  /**
+   * Reference to a field of type 'Bytes[]'
+   */
+  export type ListBytesFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Bytes[]'>
     
 
 
@@ -5896,6 +7070,65 @@ export namespace Prisma {
     region?: StringNullableWithAggregatesFilter<"ArchivedObituary"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ArchivedObituary"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"ArchivedObituary"> | Date | string
+  }
+
+  export type SharedDraftWhereInput = {
+    AND?: SharedDraftWhereInput | SharedDraftWhereInput[]
+    OR?: SharedDraftWhereInput[]
+    NOT?: SharedDraftWhereInput | SharedDraftWhereInput[]
+    id?: StringFilter<"SharedDraft"> | string
+    ciphertext?: BytesFilter<"SharedDraft"> | Bytes
+    version?: IntFilter<"SharedDraft"> | number
+    ipHash?: StringNullableFilter<"SharedDraft"> | string | null
+    createdAt?: DateTimeFilter<"SharedDraft"> | Date | string
+    updatedAt?: DateTimeFilter<"SharedDraft"> | Date | string
+  }
+
+  export type SharedDraftOrderByWithRelationInput = {
+    id?: SortOrder
+    ciphertext?: SortOrder
+    version?: SortOrder
+    ipHash?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SharedDraftWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: SharedDraftWhereInput | SharedDraftWhereInput[]
+    OR?: SharedDraftWhereInput[]
+    NOT?: SharedDraftWhereInput | SharedDraftWhereInput[]
+    ciphertext?: BytesFilter<"SharedDraft"> | Bytes
+    version?: IntFilter<"SharedDraft"> | number
+    ipHash?: StringNullableFilter<"SharedDraft"> | string | null
+    createdAt?: DateTimeFilter<"SharedDraft"> | Date | string
+    updatedAt?: DateTimeFilter<"SharedDraft"> | Date | string
+  }, "id">
+
+  export type SharedDraftOrderByWithAggregationInput = {
+    id?: SortOrder
+    ciphertext?: SortOrder
+    version?: SortOrder
+    ipHash?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: SharedDraftCountOrderByAggregateInput
+    _avg?: SharedDraftAvgOrderByAggregateInput
+    _max?: SharedDraftMaxOrderByAggregateInput
+    _min?: SharedDraftMinOrderByAggregateInput
+    _sum?: SharedDraftSumOrderByAggregateInput
+  }
+
+  export type SharedDraftScalarWhereWithAggregatesInput = {
+    AND?: SharedDraftScalarWhereWithAggregatesInput | SharedDraftScalarWhereWithAggregatesInput[]
+    OR?: SharedDraftScalarWhereWithAggregatesInput[]
+    NOT?: SharedDraftScalarWhereWithAggregatesInput | SharedDraftScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SharedDraft"> | string
+    ciphertext?: BytesWithAggregatesFilter<"SharedDraft"> | Bytes
+    version?: IntWithAggregatesFilter<"SharedDraft"> | number
+    ipHash?: StringNullableWithAggregatesFilter<"SharedDraft"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"SharedDraft"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"SharedDraft"> | Date | string
   }
 
   export type ObituaryStatCreateInput = {
@@ -6234,6 +7467,69 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type SharedDraftCreateInput = {
+    id: string
+    ciphertext: Bytes
+    version?: number
+    ipHash?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SharedDraftUncheckedCreateInput = {
+    id: string
+    ciphertext: Bytes
+    version?: number
+    ipHash?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SharedDraftUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: BytesFieldUpdateOperationsInput | Bytes
+    version?: IntFieldUpdateOperationsInput | number
+    ipHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SharedDraftUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: BytesFieldUpdateOperationsInput | Bytes
+    version?: IntFieldUpdateOperationsInput | number
+    ipHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SharedDraftCreateManyInput = {
+    id: string
+    ciphertext: Bytes
+    version?: number
+    ipHash?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SharedDraftUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: BytesFieldUpdateOperationsInput | Bytes
+    version?: IntFieldUpdateOperationsInput | number
+    ipHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SharedDraftUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: BytesFieldUpdateOperationsInput | Bytes
+    version?: IntFieldUpdateOperationsInput | number
+    ipHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -6547,6 +7843,58 @@ export namespace Prisma {
     _max?: NestedIntFilter<$PrismaModel>
   }
 
+  export type BytesFilter<$PrismaModel = never> = {
+    equals?: Bytes | BytesFieldRefInput<$PrismaModel>
+    in?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    notIn?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    not?: NestedBytesFilter<$PrismaModel> | Bytes
+  }
+
+  export type SharedDraftCountOrderByAggregateInput = {
+    id?: SortOrder
+    ciphertext?: SortOrder
+    version?: SortOrder
+    ipHash?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SharedDraftAvgOrderByAggregateInput = {
+    version?: SortOrder
+  }
+
+  export type SharedDraftMaxOrderByAggregateInput = {
+    id?: SortOrder
+    ciphertext?: SortOrder
+    version?: SortOrder
+    ipHash?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SharedDraftMinOrderByAggregateInput = {
+    id?: SortOrder
+    ciphertext?: SortOrder
+    version?: SortOrder
+    ipHash?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SharedDraftSumOrderByAggregateInput = {
+    version?: SortOrder
+  }
+
+  export type BytesWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Bytes | BytesFieldRefInput<$PrismaModel>
+    in?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    notIn?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    not?: NestedBytesWithAggregatesFilter<$PrismaModel> | Bytes
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBytesFilter<$PrismaModel>
+    _max?: NestedBytesFilter<$PrismaModel>
+  }
+
   export type StringFieldUpdateOperationsInput = {
     set?: string
   }
@@ -6573,6 +7921,10 @@ export namespace Prisma {
     decrement?: number
     multiply?: number
     divide?: number
+  }
+
+  export type BytesFieldUpdateOperationsInput = {
+    set?: Bytes
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -6747,6 +8099,23 @@ export namespace Prisma {
     gt?: number | FloatFieldRefInput<$PrismaModel>
     gte?: number | FloatFieldRefInput<$PrismaModel>
     not?: NestedFloatFilter<$PrismaModel> | number
+  }
+
+  export type NestedBytesFilter<$PrismaModel = never> = {
+    equals?: Bytes | BytesFieldRefInput<$PrismaModel>
+    in?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    notIn?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    not?: NestedBytesFilter<$PrismaModel> | Bytes
+  }
+
+  export type NestedBytesWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Bytes | BytesFieldRefInput<$PrismaModel>
+    in?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    notIn?: Bytes[] | ListBytesFieldRefInput<$PrismaModel>
+    not?: NestedBytesWithAggregatesFilter<$PrismaModel> | Bytes
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBytesFilter<$PrismaModel>
+    _max?: NestedBytesFilter<$PrismaModel>
   }
 
 

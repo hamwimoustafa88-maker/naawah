@@ -168,6 +168,15 @@ exports.Prisma.ArchivedObituaryScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.SharedDraftScalarFieldEnum = {
+  id: 'id',
+  ciphertext: 'ciphertext',
+  version: 'version',
+  ipHash: 'ipHash',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -188,7 +197,8 @@ exports.Prisma.ModelName = {
   ObituaryStat: 'ObituaryStat',
   Template: 'Template',
   ContactMessage: 'ContactMessage',
-  ArchivedObituary: 'ArchivedObituary'
+  ArchivedObituary: 'ArchivedObituary',
+  SharedDraft: 'SharedDraft'
 };
 
 /**

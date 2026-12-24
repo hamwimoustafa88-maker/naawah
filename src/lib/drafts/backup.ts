@@ -24,7 +24,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
  * نعوة تالفة تُفتح في المحرر تُسقطه، وتعود معه عند كل فتح لأنها محفوظة. لذا تُجرَّب كتابتها
  * كاملة هنا أولاً، فهذا يمرّ على كل حقل يُطبع.
  */
-function readObituary(value: unknown): ObituaryData | null {
+export function readObituary(value: unknown): ObituaryData | null {
   if (!isObject(value) || !isObject(value.deceased) || !isObject(value.funeral) || !isObject(value.format) || !Array.isArray(value.relatives)) return null
   const data = value as unknown as ObituaryData
   const { gender, name, deathDateISO, photoDataUrl } = data.deceased
@@ -60,18 +60,18 @@ export function parseBackup(text: string): { obituaries: SavedObituary[]; skippe
 }
 
 /** المحرر يضيف القواعد ويعيد ترتيب الفئات عند فتح النعوة، وهذا ليس تعديلاً من المستخدم. */
-const fingerprintOf = (data: ObituaryData) => JSON.stringify(withCustomTextBases(withAutoRelativesOrder(data)))
+export const obituaryFingerprint = (data: ObituaryData) => JSON.stringify(withCustomTextBases(withAutoRelativesOrder(data)))
 
 /**
  * ما يلزم حفظه من الملف. لا تُستبدل نعوة موجودة أبداً: المطابقة تُترك، والمختلفة عن نعوة
  * بالمعرّف نفسه تُضاف بمعرّف جديد بجانبها.
  */
 export function obituariesToRestore(fromFile: SavedObituary[], existing: SavedObituary[]): SavedObituary[] {
-  const knownData = new Set(existing.map((item) => fingerprintOf(item.data)))
+  const knownData = new Set(existing.map((item) => obituaryFingerprint(item.data)))
   const knownIds = new Set(existing.map((item) => item.id))
   const restored: SavedObituary[] = []
   for (const item of fromFile) {
-    const fingerprint = fingerprintOf(item.data)
+    const fingerprint = obituaryFingerprint(item.data)
     if (knownData.has(fingerprint)) continue
     const id = knownIds.has(item.id) ? crypto.randomUUID() : item.id
     knownData.add(fingerprint)

@@ -80,3 +80,20 @@ model ArchivedObituary {
   @@index([createdAt])
   @@index([deathDateISO])
 }
+
+/// نعوة تُعدَّل من أكثر من جهاز عبر رابط تعديل. المحتوى مشفّر في المتصفح، ومفتاحه في
+/// الرابط بعد # فلا يصل إلى الخادم أبداً (راجع src/lib/sync/draftCrypto.ts).
+model SharedDraft {
+  /// مشتق من مفتاح الرابط باتجاه واحد، فلا يُستخرج المفتاح منه.
+  id         String   @id
+  ciphertext Bytes
+  /// تزيد مع كل حفظ، وبها يُكشف تعديل جهازين معاً بدل أن يمحو أحدهما الآخر.
+  version    Int      @default(1)
+  ipHash     String?
+  createdAt  DateTime @default(now())
+  /// يُحذف الصف بعد مدة بلا تعديل — راجع src/app/api/drafts/[id]/route.ts.
+  updatedAt  DateTime @updatedAt
+
+  @@index([ipHash, createdAt])
+  @@index([updatedAt])
+}

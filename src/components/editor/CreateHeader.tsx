@@ -26,6 +26,7 @@ import { useEditorStore } from "@/store/editorStore"
 import { cn } from "@/lib/utils/cn"
 import { exportObituaryJson, importObituaryJson } from "@/lib/export/tempDataIO"
 import { TextSettingsPanel } from "@/components/editor/TextSettingsPanel"
+import { EditLinkStrip } from "@/components/editor/EditLinkStrip"
 import { KeptObituaryNotice } from "@/components/editor/KeptObituaryNotice"
 import { HEADER_LABEL_BUTTON_CLASS, SavedObituaries } from "@/components/editor/SavedObituaries"
 import { useGuardedExport } from "@/components/editor/useGuardedExport"
@@ -186,6 +187,7 @@ export function CreateHeader() {
         </div>
       </div>
       <KeptObituaryNotice />
+      <EditLinkStrip />
       <AnalyticsConsentStrip className="in-data-keyboard-open:hidden" />
     </div>
   )

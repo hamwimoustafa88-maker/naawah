@@ -7,6 +7,7 @@ import { backupFileName, obituariesToRestore, parseBackup, serializeBackup } fro
 import { deleteSavedObituary, listSavedObituaries, saveObituary, type SavedObituary } from "@/lib/drafts/savedObituaries"
 import { downloadBlob } from "@/lib/export/download"
 import { deceasedNameLine } from "@/lib/obituary/render"
+import { forgetEditLink } from "@/lib/sync/editLinks"
 import { useEditorStore } from "@/store/editorStore"
 
 /** زرا «نعوة جديدة» و«النعوات السابقة» في الترويسة، بنص ظاهر على الجوال أيضاً. */
@@ -140,6 +141,7 @@ export function SavedObituaries() {
       // التفريغ أولاً: يحفظ آخر تعديل معلَّق في النعوة، فلو تأخّر عن الحذف أعادها.
       if (item.id === archiveKey) reset()
       await deleteSavedObituary(item.id)
+      forgetEditLink(item.id)
       setConfirmDeleteId(null)
       await loadItems()
     } catch (err) {
@@ -250,7 +252,7 @@ export function SavedObituaries() {
             <BackupActions items={items} onRestored={loadItems} />
 
             <p className="text-xs leading-relaxed text-black/65">
-              اضغط على الاسم لفتح النعوة وتعديلها، أو على زر النسخ لإعداد نعوة الأربعين أو الذكرى السنوية بالبيانات نفسها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها، فاحفظ نسخة احتياطية لنقلها إلى جهاز آخر. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
+              اضغط على الاسم لفتح النعوة وتعديلها، أو على زر النسخ لإعداد نعوة الأربعين أو الذكرى السنوية بالبيانات نفسها. تُحفظ كل نعوة تلقائياً في هذا المتصفح مع آخر تعديل، ومسح بياناته يحذفها، فاحفظ نسخة احتياطية منها. ولإكمال نعوة على جهاز آخر استعمل زر «التعديل من جهاز آخر» تحت المعاينة. أما عند التصدير فتُحفظ نسخة من النعوة في أرشيف الموقع.
             </p>
           </div>
         </div>

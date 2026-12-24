@@ -15,6 +15,7 @@ import {
   PHOTO_SIZE_SCALE_MAX, PHOTO_SIZE_SCALE_MIN, PHOTO_SIZE_SCALE_STEP, photoCornerRadius,
 } from "@/lib/obituary/photoCrop"
 import type { PhotoCorners } from "@/lib/obituary/types"
+import { blobToDataUrl } from "@/lib/utils/blobDataUrl"
 import { cn } from "@/lib/utils/cn"
 
 /** زرا تكبير/تصغير حجم إطار الصورة نفسه على الصفحة (لا محتواها الداخلي — راجع
@@ -47,15 +48,6 @@ function PhotoSizeStepper({ value, onChange }: { value: number; onChange: (v: nu
   )
 }
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
-
 /** أطول ضلع يكفي الطباعة، وصور الهاتف الأكبر تثقل الحفظ والمعاينة والتصدير بلا فائدة. */
 const MAX_PHOTO_SIDE_PX = 2400
 
@@ -70,12 +62,12 @@ async function preparePhoto(file: File): Promise<string> {
     img.src = url
     await img.decode()
     const ratio = MAX_PHOTO_SIDE_PX / Math.max(img.naturalWidth, img.naturalHeight)
-    if (ratio >= 1) return await fileToDataUrl(file)
+    if (ratio >= 1) return await blobToDataUrl(file)
     const canvas = document.createElement("canvas")
     canvas.width = Math.round(img.naturalWidth * ratio)
     canvas.height = Math.round(img.naturalHeight * ratio)
     const context = canvas.getContext("2d")
-    if (!context) return await fileToDataUrl(file)
+    if (!context) return await blobToDataUrl(file)
     context.drawImage(img, 0, 0, canvas.width, canvas.height)
     // PNG وWebP قد تكونان بخلفية شفافة، وJPEG يجعلها سوداء.
     return /png|webp/.test(file.type) ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.92)

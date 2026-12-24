@@ -1,3 +1,6 @@
+/** Safari على iPhone يقرأ الملف بعد أن يؤكّد المستخدم التنزيل، فإلغاء الرابط فوراً كان يُفشله. */
+const REVOKE_DELAY_MS = 60_000
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
@@ -7,5 +10,5 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS)
 }
