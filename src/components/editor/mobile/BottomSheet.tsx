@@ -18,6 +18,7 @@ export function BottomSheet({
   title,
   onBack,
   screenId,
+  peek = false,
   children,
   footer,
 }: {
@@ -29,6 +30,8 @@ export function BottomSheet({
   /** معرّف الشاشة المعروضة — تغيّره يعيد التمرير إلى أعلاها، وإلا ورثت الشاشة الجديدة
    * موضع السابقة وبدأت من منتصفها. */
   screenId: string | null
+  /** لوحة قصيرة بلا تعتيم ولا قفل تمرير: المعاينة خلفها ظاهرة وتُمرَّر أثناء التعديل. */
+  peek?: boolean
   children: ReactNode
   /** شريط سفلي ثابت (لا يتمرّر مع المحتوى) — يُستعمل لأزرار "السابق/التالي"
    * للتنقّل المباشر بين الأقسام بلا رجوع للقائمة الرئيسية في كل مرة. */
@@ -167,7 +170,7 @@ export function BottomSheet({
     const desktopQuery = window.matchMedia("(min-width: 1024px)")
     const prevOverflow = document.body.style.overflow
     const syncOverflow = () => {
-      document.body.style.overflow = desktopQuery.matches ? prevOverflow : "hidden"
+      document.body.style.overflow = desktopQuery.matches || peek ? prevOverflow : "hidden"
     }
     syncOverflow()
     desktopQuery.addEventListener("change", syncOverflow)
@@ -177,23 +180,27 @@ export function BottomSheet({
       desktopQuery.removeEventListener("change", syncOverflow)
       document.body.style.overflow = prevOverflow
     }
-  }, [open])
+  }, [open, peek])
 
   if (!open && !mounted) return null
 
   return (
     <div
-      className={cn("fixed inset-0 z-50 lg:hidden", entered ? "pointer-events-auto" : "pointer-events-none")}
+      className={cn("fixed inset-0 z-50 lg:hidden", entered && !peek ? "pointer-events-auto" : "pointer-events-none")}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!peek}
       aria-label={title}
     >
       <div
-        className={cn("absolute inset-0 bg-black/50 transition-opacity duration-200", entered ? "opacity-100" : "opacity-0")}
+        className={cn("absolute inset-0 bg-black/50 transition-opacity duration-200", entered && !peek ? "opacity-100" : "opacity-0")}
         onClick={onClose}
       />
       <div
-        className="absolute inset-x-0 bottom-0 flex max-h-[min(86vh,calc(100dvh-var(--create-header-height,0px)-8px))] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out"
+        className={cn(
+          "absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out",
+          peek ? "max-h-[42dvh] border-t border-black/15" : "max-h-[min(86vh,calc(100dvh-var(--create-header-height,0px)-8px))]",
+          entered ? "pointer-events-auto" : "pointer-events-none"
+        )}
         style={{
           paddingBottom: visibleArea ? 0 : "env(safe-area-inset-bottom)",
           maxHeight: visibleArea ? visibleArea.height - SHEET_TOP_GAP_PX : undefined,

@@ -31,6 +31,7 @@ import { KeptObituaryNotice } from "@/components/editor/KeptObituaryNotice"
 import { HEADER_LABEL_BUTTON_CLASS, SavedObituaries } from "@/components/editor/SavedObituaries"
 import { useGuardedExport } from "@/components/editor/useGuardedExport"
 import { AnalyticsConsentStrip } from "@/components/common/AnalyticsConsent"
+import { InstallPrompt } from "@/components/common/InstallPrompt"
 import { BrandLogo } from "@/components/common/BrandLogo"
 
 /** ⚠️ مؤقت للاختبار — راجع lib/export/tempDataIO.ts. زرا استيراد/تصدير JSON
@@ -189,6 +190,7 @@ export function CreateHeader() {
       <KeptObituaryNotice />
       <EditLinkStrip />
       <AnalyticsConsentStrip className="in-data-keyboard-open:hidden" />
+      <InstallPrompt inHeader />
     </div>
   )
 }

@@ -612,6 +612,15 @@ describe("defaultFamiliesLine — يُشتق تلقائياً: عائلة الف
       expect(familiesLine(withArea({ includeAreaResidents: false, areaResidentsName: "شحيم" }))).not.toContain("عموم")
       expect(familiesLine(withArea({ includeAreaResidents: true, areaResidentsName: "  " }))).not.toContain("عموم")
     })
+
+    it("«وأنسبائهم» ثم كلمة حرة تليها نقطة واحدة", () => {
+      const line = "الراضون بقضاء الله وقدره: آل الحموي"
+      expect(familiesLine(withArea({ includeInlaws: true }))).toBe(`${line} وأنسبائهم`)
+      expect(familiesLine(withArea({ includeAreaResidents: true, areaResidentsName: "شحيم", includeInlaws: true, familiesClosing: "الكرام." }))).toBe(
+        `${line}، وعموم أهالي شحيم وأنسبائهم الكرام.`
+      )
+      expect(familiesLine(withArea({ familiesClosing: " " }))).toBe(line)
+    })
   })
 })
 

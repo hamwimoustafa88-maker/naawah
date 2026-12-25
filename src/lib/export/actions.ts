@@ -8,6 +8,7 @@ import { getTemplate } from "@/lib/templates/registry"
 import { shareMessage } from "@/lib/obituary/render"
 import { archiveExport } from "@/lib/export/archive"
 import { downloadBlob } from "@/lib/export/download"
+import { fontEmbedCSSFor } from "@/lib/export/fontCss"
 import { withFrozenCopy } from "@/lib/export/frozenCopy"
 import type { ObituaryData } from "@/lib/obituary/types"
 import { ensureFileReader } from "@/lib/utils/blobDataUrl"
@@ -50,8 +51,9 @@ async function capturePngBlob(): Promise<Blob> {
   const node = await getCanvasNode()
   ensureFileReader()
   const { toBlob } = await import("html-to-image")
+  const fontEmbedCSS = await fontEmbedCSSFor(node)
   const blob = await withFrozenCopy(node, (copy) =>
-    toBlob(copy, { pixelRatio: 3, cacheBust: true, includeStyleProperties: styleProperties() })
+    toBlob(copy, { pixelRatio: 3, cacheBust: true, fontEmbedCSS, includeStyleProperties: styleProperties() })
   )
   if (!blob) throw new Error("فشل تحويل الكانفاس إلى صورة")
   return blob
@@ -70,8 +72,9 @@ async function captureJpeg(templateId: string, pixelRatio = 3): Promise<string> 
   const backgroundColor = getTemplate(templateId).tokens.bg
   ensureFileReader()
   const { toJpeg } = await import("html-to-image")
+  const fontEmbedCSS = await fontEmbedCSSFor(node)
   return withFrozenCopy(node, (copy) =>
-    toJpeg(copy, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor, includeStyleProperties: styleProperties() })
+    toJpeg(copy, { pixelRatio, cacheBust: true, quality: 0.92, backgroundColor, fontEmbedCSS, includeStyleProperties: styleProperties() })
   )
 }
 

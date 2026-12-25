@@ -7,7 +7,7 @@ import {
 } from "./defaults"
 import { allRelativeLabels, PARENT_LABELS, relativeCategoryLabel, renderRelativeList } from "./grammar"
 import { addDaysISO, EGYPTIAN_MONTHS, formatDualDate, formatWeekdayName, LEVANTINE_MONTHS, parseISODateUTC } from "./hijri"
-import { condolenceLines, FAMILIES_LINE_PREFIX, funeralForGender } from "./render"
+import { condolenceLines, defaultFamiliesLine, FAMILIES_LINE_PREFIX, funeralForGender } from "./render"
 import type { CondolenceDetails, DeceasedInfo, FuneralInfo, Gender, ObituaryData, Person, RelativeCategoryKey } from "./types"
 
 export interface ParsedItem {
@@ -43,6 +43,12 @@ function clean(text: string): string {
     .replace(/\r\n?/g, "\n")
     // ترويسة رسالة واتساب المنسوخة: [12/3/26, 10:15] فلان:
     .replace(/^\s*\[[^\]\n]*\d:\d\d[^\]\n]*\][^:\n]*:/gm, "")
+    // نص منسوخ من أداة ذكاء اصطناعي أو مستند: "\" آخر السطر، وعناوين "##"، وفواصل "---"، ونقاط القوائم.
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/[\\`|]/g, " ")
+    .replace(/^[ \t]*(?:#+|>+)[ \t]*/gm, "")
+    .replace(/^[ \t]*[-–—=_*]{3,}[ \t]*$/gm, "")
+    .replace(/^[ \t]*[*+–—•◦▪●○■►➤][ \t]+/gm, "- ")
     .replace(/[*_~"«»✦✧❖۞۩\ufe0f]|\p{Extended_Pictographic}|\p{Emoji_Modifier}/gu, " ")
   for (const [pattern, replacement] of ABBREVIATIONS) result = result.replace(pattern, replacement)
   return result
@@ -156,11 +162,14 @@ const WAW_NAMES = new Set(
   ("وليد وسام وسيم وائل وفاء وداد وفيق وفيقة وفية وجيه وجيهة وحيد وحيدة ولاء وصال وصفي وصفية وديع وديعة ولي وهيب وهيبة وهبة وهبه " +
     "وهبي وهاب وضاح وجدان وجدي ورد وردة ورود وعد وسن وليم والي وزان ونوس وزني واكيم وئام واصف واثق وهج").split(" ").map(fold)
 )
+const SPOUSE_AFTER_COMMA = /\s*[،,]\s*(?=و?(?:زوجته|زوجها|زوجة|أرملة|ارملة|حرمه|حرم|عقيلته|عقيلة)\s)/g
 const SPOUSE_WORD = rx("^(?:زوجته|زوجها|زوجة|حرمه|عقيلته)$")
 
 /** يفصل الأسماء بالفواصل والأسطر وبواو العطف، الملتصقة ("خالد ووليد") أو المنفصلة. */
 function splitNames(text: string): string[] {
-  return text.split(/[\n،,؛;]+|\s+و\s+|\s+[-–]\s+/).flatMap((part) => {
+  // "هيثم، زوجته سارية": الفاصلة هنا لا تبدأ اسماً جديداً.
+  const joinedSpouses = text.replace(SPOUSE_AFTER_COMMA, " ")
+  return joinedSpouses.split(/[\n،,؛;]+|\s+و\s+|\s+[-–]\s+/).flatMap((part) => {
     const names: string[] = []
     let current: string[] = []
     for (const word of part.trim().split(/\s+/).filter(Boolean)) {
@@ -178,8 +187,21 @@ function splitNames(text: string): string[] {
   })
 }
 
-const NOT_A_NAME = rx(`^(?:عموم|جميع|كافة|سائر|باقي|آل|أقارب|أنسباء|أهالي|كل)${END}`)
-const LIST_MARKER = /^(?:\d+\s*[-.)]\s*|[-•]\s*)/
+const NOT_A_NAME = rx(`^(?:عموم|جميع|كافة|سائر|باقي|آل|أقارب|أنسباء|أهالي|عائلة|عائلات|كل)${END}`)
+const LIST_MARKER = /^(?:[\d٠-٩]+\s*[-.)]\s*|[-•]\s*)/
+/** كلمات لا ترد في اسم شخص: السطر الذي يحويها جملة لا قائمة أسماء. "على" غائبة لأنها تتطابق مع "علي" بعد التوحيد. */
+const SENTENCE_WORDS = rx(
+  `${START}و?(?:يرجى|الرجاء|نرجو|ملاحظة|ملاحظات|الأسماء|الاسماء|التي|الذي|الذين|لم|لن|لا|تكن|كان|كانت|هذا|هذه|ذلك|في|من|إلى|عن|غير|عظم|أجركم|شكرا|يوم|بعد|قبل|الساعة|منزل|منزله|منزلها|هاتف|للتواصل|للاستفسار|للتعازي|واتساب)${END}`
+)
+/** أطول اسم مع لقبه وزوجه في سطر بلا عنوان ("المرحوم الحاج محمد توفيق علي البلبل زوجته الحاجة سناء عويدات"). */
+const MAX_LOOSE_NAME_WORDS = 11
+
+/** سطر أسماء بلا عنوان يخصّه، فيتبع العنوان الذي فوقه. */
+export function looksLikeNames(line: string): boolean {
+  const entries = splitNames(line.replace(LIST_MARKER, "")).map((entry) => trimPunctuation(entry.replace(LIST_MARKER, ""))).filter(Boolean)
+  return entries.length > 0 && !SENTENCE_WORDS.test(fold(line)) && entries.every((entry) =>
+    PERSON_NAME.test(entry) && !NOT_A_NAME.test(fold(entry)) && entry.split(" ").length <= MAX_LOOSE_NAME_WORDS)
+}
 const DECEASED_PREFIX = rx(`^(?:المرحومة|المرحوم|المغفور\\s+لها|المغفور\\s+له)\\s+(?:بإذن\\s+الله\\s+)?`)
 const PLURAL_DECEASED_PREFIX = rx(`^(?:المرحومين|المرحومون|المرحومان|المرحومتين|المرحومتان|المرحومات)\\s*:?\\s*`)
 const DECEASED_SUFFIX = rx(`\\s*\\(?\\s*رحم(?:ه|ها)\\s+الله\\s*\\)?\\s*$`)
@@ -283,6 +305,8 @@ interface RelativeLabel {
   key: RelativeCategoryKey
   /** للوالدين فقط: أيّهما. */
   parent?: Gender
+  /** للفئة المخصّصة: تسميتها كما كُتبت. */
+  customLabel?: string
 }
 
 const LABELS = new Map<string, RelativeLabel>()
@@ -292,13 +316,19 @@ addLabels({ key: "parents", parent: "male" }, [...Object.values(PARENT_LABELS.fa
 addLabels({ key: "parents", parent: "female" }, [...Object.values(PARENT_LABELS.mother), "الوالدة", "أمه", "أمها"])
 /** مرادفات شائعة لا يطبعها الموقع نفسه. */
 const LABEL_SYNONYMS: Partial<Record<RelativeCategoryKey, string[]>> = {
-  wives: ["زوجته", "زوجاته", "زوجتاه", "أرملتاه", "حرمه", "عقيلته"],
-  sons: ["أبناؤه", "أبناؤها", "أبنائه", "أبنائها", "ابناه", "ابناها", "ابنه", "ابنها", "ولداه", "ولداها", "أنجاله", "أنجالها", "نجله", "نجلها", "نجلاه", "أولاد الفقيد", "أولاد الفقيدة", "الأبناء", "الأولاد"],
-  daughters: ["ابنتاه", "ابنتاها", "كريمته", "كريمتها", "كريماته", "كريماتها", "بنته", "بنتها", "البنات"],
-  brothers: ["إخوته", "إخوتها", "إخوانه", "إخوانها", "أخوه", "أخوها", "شقيقاه", "شقيقاها", "أشقائه", "أشقائها", "الأشقاء", "الإخوة"],
-  sisters: ["أخواته", "أخواتها", "أخته", "أختها", "شقيقتاه", "شقيقتاها", "الشقيقات", "الأخوات"],
-  grandchildren: ["حفيداه", "حفيداها", "الأحفاد"],
-  inlaws_sons: ["أصهرته", "أصهرتها", "صهراه", "صهراها", "الأصهار", "الأصهرة"],
+  parents: ["والداه", "والداها", "والديه", "والديها", "أبواه", "أبواها", "الوالدان", "الوالدين"],
+  wives: ["زوجته", "زوجاته", "زوجتاه", "أرملتاه", "حرمه", "عقيلته", "الزوجة", "الأرملة"],
+  husband: ["بعلها", "قرينها", "الزوج"],
+  sons: ["أبناؤه", "أبناؤها", "أبنائه", "أبنائها", "ابناه", "ابناها", "ابنه", "ابنها", "ولداه", "ولداها", "أنجاله", "أنجالها", "نجله", "نجلها", "نجلاه", "أبناءه", "أبناءها", "بنوه", "بنوها", "الأبناء", "الأولاد"],
+  daughters: ["ابنتاه", "ابنتاها", "كريمته", "كريمتها", "كريماته", "كريماتها", "كريمتاه", "كريمتاها", "بنته", "بنتها", "بنتاه", "بنتاها", "البنات"],
+  brothers: ["إخوته", "إخوتها", "إخوانه", "إخوانها", "أخوه", "أخوها", "شقيقاه", "شقيقاها", "أشقائه", "أشقائها", "أشقاءه", "أشقاءها", "شقيقيه", "شقيقيها", "أخواه", "أخواها", "أخوته", "أخوتها", "الأشقاء", "الإخوة", "الأخوة"],
+  sisters: ["أخواته", "أخواتها", "أخته", "أختها", "شقيقتاه", "شقيقتاها", "أختاه", "أختاها", "الشقيقات", "الأخوات"],
+  grandchildren: ["حفيداه", "حفيداها", "حفيداته", "حفيداتها", "أحفاده وحفيداته", "أحفادها وحفيداتها", "الأحفاد"],
+  uncles_paternal: ["عماه", "عماها", "عمومته", "عمومتها", "الأعمام"],
+  uncles_maternal: ["خالاه", "خالاها", "خؤولته", "خؤولتها", "الأخوال"],
+  aunts_paternal: ["عمتاه", "عمتاها", "العمات"],
+  aunts_maternal: ["خالتاه", "خالتاها", "الخالات"],
+  inlaws_sons: ["أزواج بناته", "أزواج بناتها", "زوج ابنته", "زوج ابنتها", "أصهرته", "أصهرتها", "صهراه", "صهراها", "الأصهار", "الأصهرة"],
   cousins_paternal: ["أولاد عمه", "أولاد عمها", "أبناء عمه", "أبناء عمها", "أولاد أعمامه", "أولاد أعمامها", "أبناء عمومته", "أبناء عمومتها"],
   cousins_maternal: ["أولاد خاله", "أولاد خالها", "أبناء خاله", "أبناء خالها", "أولاد أخواله", "أولاد أخوالها"],
   nephews_brothers: ["أبناء أخيه", "أبناء أخيها", "أولاد أخيه", "أولاد أخيها", "أبناء إخوته", "أبناء إخوتها", "أولاد أشقائه", "أولاد أشقائها"],
@@ -306,8 +336,40 @@ const LABEL_SYNONYMS: Partial<Record<RelativeCategoryKey, string[]>> = {
 }
 for (const [key, labels] of Object.entries(LABEL_SYNONYMS)) addLabels({ key: key as RelativeCategoryKey }, labels)
 
+/** قرابات بلا فئة جاهزة في المحرر: تُضاف فئةً مخصّصة بالتسمية المكتوبة. */
+const CUSTOM_LABELS = [
+  "حماه", "حماها", "حموه", "حموها", "حماته", "حماتها", "كنته", "كنتها", "كناته", "كناتها", "كنائنه", "كنائنها",
+  "سلفها", "أسلافها", "سلفتها", "سلفاتها", "جده", "جدها", "جدته", "جدتها", "أجداده", "أجدادها",
+  "أبناء عماته", "أبناء عماتها", "أبناء عمته", "أبناء عمتها", "أولاد عماته", "أولاد عماتها", "أولاد عمته", "أولاد عمتها",
+  "أبناء خالاته", "أبناء خالاتها", "أبناء خالته", "أبناء خالتها", "أولاد خالاته", "أولاد خالاتها", "أولاد خالته", "أولاد خالتها",
+  "أشقاء زوجته", "أشقاء زوجها", "شقيق زوجته", "شقيق زوجها", "شقيقات زوجته", "شقيقات زوجها",
+  "إخوته بالرضاعة", "إخوتها بالرضاعة", "أبناء أحفاده", "أبناء أحفادها", "أولاد أحفاده", "أولاد أحفادها",
+  "أبناء زوجته", "أبناء زوجها", "أبناء عمه وعماته", "أنسباؤه", "أنسباؤها", "أقاربه", "أقاربها", "أقرباؤه", "أقرباؤها",
+]
+for (const label of CUSTOM_LABELS) if (!LABELS.has(fold(label))) addLabels({ key: "custom", customLabel: label }, [label])
+
+/** "أرملة المرحوم فلان" تعرّف الفقيدة بزوجها، فلا تُعدّ عنواناً إلا بنقطتين. */
+const LABELS_NEEDING_COLON = new Set<string>()
+/** "أشقاؤه" ← "أشقاء الفقيد"، و"والدتها" ← "والدة الفقيدة". */
+for (const [label, target] of [...LABELS]) {
+  const match = /^(.*[^\s])(ها|ه)$/u.exec(label)
+  if (!match || label.startsWith("ال")) continue
+  let stem = match[1]
+  if (stem.endsWith("ت") && !/(?:ات|بنت|اخت)$/.test(stem)) stem = `${stem.slice(0, -1)}ه`
+  // الهمزة المتوسطة (أبناؤه، أشقائه) تعود على السطر.
+  stem = stem.replace(/ا[وي]$/, "اء")
+  for (const noun of match[2] === "ها" ? ["الفقيدة", "المرحومة"] : ["الفقيد", "المرحوم"]) {
+    const full = fold(`${stem} ${noun}`)
+    if (LABELS.has(full)) continue
+    LABELS.set(full, target)
+    if (noun.startsWith("المرحوم")) LABELS_NEEDING_COLON.add(full)
+  }
+}
+
 const LABEL_PATTERN = [...LABELS.keys()].sort((a, b) => b.length - a.length).join("|")
-const LABEL_RE = new RegExp(`^و?(${LABEL_PATTERN})(?:(\\s*[:\\-–]\\s*)|\\s+(?=\\S)|$)`, "u")
+const LABEL_RE = new RegExp(`^و?(${LABEL_PATTERN})(?:(\\s*[:\\-–=]\\s*)|\\s+(?=\\S)|$)`, "u")
+/** "أشقاؤه وشقيقاته: …": عنوان واحد لفئتين، يُوزَّع من تحته بالجنس. */
+const DOUBLE_LABEL_RE = new RegExp(`^و?(${LABEL_PATTERN})\\s+و\\s*(${LABEL_PATTERN})\\s*(?::\\s*|$)`, "u")
 /** بداية قائمة جديدة داخل السطر نفسه، بلا فصل "عمه:" عن "أبناء عمه:". */
 const INLINE_LIST = rx(
   `(?<!(?:^|\\s)و?(?:أبناء|أولاد|ابن|ابنة|بنات|أزواج|زوج))\\s(?=و?(?:${LABEL_PATTERN})\\s*:|و?(?:والدة|والد|شقيقة|شقيق|زوج|جدة|جد)\\s+كل\\s+من\\s)`
@@ -321,7 +383,10 @@ const RELATION_PHRASES: [RegExp, Record<Gender, RelativeCategoryKey>][] = [
 ]
 
 function splitInlineLists(text: string): string[] {
-  const match = INLINE_LIST.exec(fold(text))
+  const folded = fold(text)
+  const match = INLINE_LIST.exec(folded)
+  // "أولاده وبناته:" عنوان واحد.
+  if (match && match.index < (DOUBLE_LABEL_RE.exec(folded)?.[0].length ?? 0)) return [text]
   return match ? [text.slice(0, match.index), ...splitInlineLists(text.slice(match.index + 1))] : [text]
 }
 
@@ -338,7 +403,7 @@ const KEYWORDS: Record<SegmentKind, string> = {
   procession: "س?(?:يشيع|تشيع|ينطلق)|(?:ال)?تشييع",
   prayer: "س?يصلى|س?تقام\\s+(?:الصلاة|صلاة)|صلاة\\s+الجنازة|الصلاة\\s+(?:على|عليها|عليه)|الصلاة(?=\\s*:)",
   burial: "س?(?:يوارى|توارى|يدفن|تدفن)|(?<!قبل\\s)(?<!بعد\\s)الدفن(?!\\s+وبعد)|مواراته|مواراتها",
-  death: "توفيت|توفي|المتوفاة|المتوفى|انتقلت|انتقل|وافته|وافتها|تاريخ\\s+الوفاة",
+  death: "توفيت|توفي(?!ق)|المتوفاة|المتوفى|انتقلت|انتقل|وافته|وافتها|تاريخ\\s+الوفاة",
   birth: "(?:من\\s+)?مواليد|تاريخ\\s+(?:الميلاد|الولادة)",
 }
 const KEYWORD_PATTERN = Object.entries(KEYWORDS).map(([kind, source]) => `(?<${kind}>${START}و?(?:${source}))`).join("|")
@@ -534,79 +599,126 @@ function genderFromPronouns(folded: string): Gender | undefined {
 const FAMILIES_LINE = rx("^(?:الراضون|الراضين|الآسفون|المؤمنون|الصابرون|آل)\\s")
 /** عبارات ثابتة يولّدها الموقع نفسه، فلا تُعرض كنص لم يُستعمل. */
 const BOILERPLATE = rx(
-  "بسم\\s+الله|إنا\\s+لله|إليه\\s+راجعون|يا\\s+أيتها|ارجعي|فادخلي|وادخلي|بمزيد|بقلوب|ببالغ|للفقيد|الأجر|صدق\\s+الله|كل\\s+نفس|وبشر\\s+الصابرين|لا\\s+حول|البقاء\\s+لله|النعوة\\s+الإلكترونية|رحمه\\s+الله|رحمها\\s+الله|أسكنه|ينعون|ننعى|السلام\\s+عليكم|الفاتحة"
+  "^\\s*نعوة\\s*$|بسم\\s+الله|إنا\\s+لله|إليه\\s+راجعون|يا\\s+أيتها|ارجعي|فادخلي|وادخلي|بمزيد|بقلوب|ببالغ|للفقيد|الأجر|صدق\\s+الله|كل\\s+نفس|وبشر\\s+الصابرين|لا\\s+حول|البقاء\\s+لله|النعوة\\s+الإلكترونية|رحمه\\s+الله|رحمها\\s+الله|أسكنه|ينعون|ننعى|السلام\\s+عليكم|الفاتحة"
 )
+
+interface RelativeList {
+  key: RelativeCategoryKey
+  customLabel?: string
+  people: Person[]
+}
+
+/** عنوان ما زالت الأسطر التالية تتبعه. */
+interface OpenList {
+  targets: RelativeLabel[]
+  /** لم يُقرأ تحته اسم بعد. */
+  isEmpty: boolean
+  afterBlankLine: boolean
+}
+
+const FAMILIES_HEADING = rx("^(?:الراضون|الراضين|الآسفون|المؤمنون|الصابرون)(?:\\s+بقضاء\\s+الله(?:\\s+وقدره)?)?\\s*:?$")
+
+/** يضع كل شخص في فئته من عنوان مشترك، والوالدان بلا تحديد يُعرفان من الاسم ثم من الترتيب. */
+function assignPeople(targets: RelativeLabel[], people: Person[]): { target: RelativeLabel; people: Person[] }[] {
+  const withGender = (person: Person, gender: Gender): Person => ({ ...person, gender, honorific: honorificForGender(person.honorific, gender) })
+  if (targets.length === 1) {
+    const [target] = targets
+    if (target.key !== "parents") return [{ target, people }]
+    if (target.parent) return [{ target, people: people.slice(0, 1).map((p) => withGender(p, target.parent!)) }]
+    const mother = people.findIndex((p) => p.gender === "female")
+    return [{ target, people: people.slice(0, 2).map((p, i) => withGender(p, i === (mother === -1 ? 1 : mother) ? "female" : "male")) }]
+  }
+  const genderOf = (target: RelativeLabel) => target.parent ?? FIXED_GENDER_BY_CATEGORY[target.key]
+  return targets.map((target, i) => ({
+    target,
+    people: people.filter((p) => (targets.findIndex((t) => genderOf(t) === p.gender) + targets.length) % targets.length === i),
+  }))
+}
 
 /** يفصل قوائم الأقارب وسطر العائلات عن بقية النص، فلا تختلط أسماؤهم باسم الفقيد ولا بالجنازة. */
 function extractRelatives(lines: string[], used: Set<number>) {
-  const relatives = new Map<RelativeCategoryKey, Person[]>()
+  const relatives: RelativeList[] = []
   let familiesLine: string | undefined
-  /** قائمة عنوانها في سطر وأسماؤها في الأسطر التالية. */
-  let openLabel: RelativeLabel | undefined
-  const addPeople = (key: RelativeCategoryKey, people: Person[]) => {
-    if (people.length > 0) relatives.set(key, [...(relatives.get(key) ?? []), ...people])
+  let open: OpenList | undefined
+  const addPeople = ({ key, customLabel }: RelativeLabel, people: Person[]) => {
+    if (people.length === 0) return
+    const list = relatives.find((r) => r.key === key && r.customLabel === customLabel)
+    if (list) list.people.push(...people)
+    else relatives.push({ key, customLabel, people: [...people] })
+  }
+  const readNames = (targets: RelativeLabel[], text: string): boolean => {
+    // جنس كل شخص معروف من فئته، إلا تحت عنوان مشترك فيُستنتج من اسمه.
+    const people = parsePeople(text, targets.length === 1 ? targets[0].key : undefined)
+    for (const { target, people: own } of assignPeople(targets, people)) addPeople(target, own)
+    return people.length > 0
   }
 
-  const readList = (part: string): boolean => {
+  const readList = (part: string, isLast: boolean): boolean => {
     const folded = fold(part)
-    const label = LABEL_RE.exec(folded)
+    const double = DOUBLE_LABEL_RE.exec(folded)
+    const label = double ?? LABEL_RE.exec(folded)
     // بلا نقطتين: "الوالد" كلمة عامة، و"والدة فلان" إضافة لا عنوان (تتطابق مع "والده" بعد التوحيد).
     const isConstruct = label !== null && (/ة\s*$/.test(part.slice(0, label[0].length)) || /^كل\s+من\s/.test(folded.slice(label[0].length)))
-    if (label && (label[2] || label[0] === folded || !(label[1].startsWith("ال") || isConstruct))) {
-      const target = LABELS.get(label[1])!
-      const names = part.slice(label[0].length)
-      let people = parsePeople(names, target.key)
-      if (target.parent && people[0]) {
-        const gender = target.parent
-        people = [{ ...people[0], gender, honorific: honorificForGender(people[0].honorific, gender) }]
-      }
-      addPeople(target.key, people)
-      openLabel = !names.trim() || (!target.parent && /[،,]$/.test(part)) ? target : undefined
-      return people.length > 0 || !names.trim()
+    if (label && (double || label[2] || label[0] === folded || !(label[1].startsWith("ال") || isConstruct || LABELS_NEEDING_COLON.has(label[1])))) {
+      const targets = [LABELS.get(label[1])!, ...(double ? [LABELS.get(double[2])!] : [])]
+      const names = trimPunctuation(part.slice(label[0].length))
+      const found = names !== "" && readNames(targets, names)
+      open = isLast && (found || !names) && !(targets[0].parent && targets.length === 1 && names)
+        ? { targets, isEmpty: !names, afterBlankLine: false }
+        : undefined
+      return found || !names
     }
     for (const [pattern, keys] of RELATION_PHRASES) {
       const phrase = pattern.exec(folded)
       if (!phrase) continue
       const people = parsePeople(part.slice(phrase[0].length))
-      addPeople(keys.male, people.filter((p) => p.gender === "male" || keys.male === keys.female).map((p) => ({
+      addPeople({ key: keys.male }, people.filter((p) => p.gender === "male" || keys.male === keys.female).map((p) => ({
         ...p, gender: FIXED_GENDER_BY_CATEGORY[keys.male] ?? p.gender,
       })))
-      if (keys.male !== keys.female) addPeople(keys.female, people.filter((p) => p.gender === "female"))
+      if (keys.male !== keys.female) addPeople({ key: keys.female }, people.filter((p) => p.gender === "female"))
       return people.length > 0
     }
-    if (!openLabel || HAS_KEYWORD.test(folded) || BOILERPLATE.test(folded)) return false
-    const people = parsePeople(part, openLabel.key)
-    if (openLabel.parent && people[0]) people.splice(0, people.length, { ...people[0], gender: openLabel.parent })
-    addPeople(openLabel.key, people)
-    if (openLabel.parent) openLabel = undefined
-    return people.length > 0
+    if (!open || HAS_KEYWORD.test(folded) || BOILERPLATE.test(folded)) return false
+    // تحت العنوان مباشرة، أو بعده بسطر فارغ إن لم يُقرأ تحته اسم بعد أو كان السطر بنداً في قائمة.
+    if (!looksLikeNames(part) || !readNames(open.targets, part)) return false
+    open = open.targets[0].parent && open.targets.length === 1 ? undefined : { ...open, isEmpty: false }
+    return true
   }
 
   const remaining = lines.map((line, i) => {
-    if (!line || used.has(i)) {
-      openLabel = undefined
+    if (!line) {
+      if (open) open.afterBlankLine = true
       return ""
     }
-    if (FAMILIES_LINE.test(fold(line)) && !rx("نعى|نعون").test(fold(line))) {
-      openLabel = undefined
+    if (used.has(i)) {
+      open = undefined
+      return ""
+    }
+    const isFamiliesHeading = FAMILIES_HEADING.test(fold(line))
+    if ((isFamiliesHeading || FAMILIES_LINE.test(fold(line))) && !rx("نعى|نعون").test(fold(line))) {
+      open = undefined
       // العائلات قد تبدأ في السطر التالي: "الراضون بقضاء الله وقدره:"
-      const next = /[:،,]$/.test(line) || !rx(`${START}(?:آل|عائل)`).test(fold(line)) ? lines[i + 1] : undefined
+      const nextIndex = lines.findIndex((l, n) => n > i && l !== "")
+      const continues = /[:،,]$/.test(line) || !rx(`${START}(?:آل|عائل)`).test(fold(line))
+      const next = continues && (nextIndex === i + 1 || rx("^(?:آل|عائل)").test(fold(lines[nextIndex] ?? ""))) ? lines[nextIndex] : undefined
+      if (isFamiliesHeading && !next) return ""
       const full = trimPunctuation([line, next].filter(Boolean).join(" "))
       familiesLine = rx("^آل\\s").test(fold(full)) ? FAMILIES_LINE_PREFIX + full : full
       used.add(i)
-      if (next) used.add(i + 1)
+      if (next) used.add(nextIndex)
       return ""
     }
+    if (open?.afterBlankLine) open = open.isEmpty || LIST_MARKER.test(line) ? { ...open, afterBlankLine: false } : undefined
     const kept: string[] = []
-    for (const chunk of line.split(/•|؛|\.(?=\s|$)/).flatMap(splitInlineLists)) {
-      const part = chunk.replace(/^[\s\-–—]+/, "").trim()
-      if (!part) continue
-      if (readList(part)) used.add(i)
+    const chunks = line.split(/•|؛|\.(?=\s|$)/).flatMap(splitInlineLists)
+      .map((chunk) => chunk.replace(LIST_MARKER, "").replace(/^[\s\-–—]+/, "").trim()).filter(Boolean)
+    chunks.forEach((part, n) => {
+      if (readList(part, n === chunks.length - 1)) used.add(i)
       else {
-        openLabel = undefined
+        open = undefined
         kept.push(part)
       }
-    }
+    })
     return kept.join(". ")
   })
   return { relatives, familiesLine, remaining }
@@ -758,6 +870,8 @@ export function parseObituaryText(input: string, today: string = todayISO()): Pa
   const prayerTime = extract(funeralKinds, (_, f) => findPrayerTime(f))
   addFuneral("prayerTime", "وقت الصلاة", prayerTime, { prayerTimeNote: prayerTime })
   const burialDate = extract(funeralKinds, (_, f) => findDate(f, today)) ?? extract(funeralKinds, (_, f) => relativeDay(f, today, 1))
+    // "بعد صلاة الجمعة" بلا يوم ولا تاريخ: الجمعة المقبلة.
+    ?? (prayerTime === "بعد صلاة الجمعة" ? relativeDay(fold("الجمعة"), today, 1) : undefined)
   if (burialDate) addFuneral("burialDate", "تاريخ الصلاة والدفن", showDate(burialDate), { burialDateISO: burialDate })
   const burialPlace = extract(["burial"], (t) => findPlace(t, CEMETERY)?.replace(/^ثرى\s+/, ""))
   addFuneral("burial", "مكان الدفن", burialPlace, { burialLocation: burialPlace })
@@ -796,16 +910,7 @@ export function parseObituaryText(input: string, today: string = todayISO()): Pa
   }
 
   // ٥) الأقارب والعائلات والبسملة.
-  for (const [key, people] of relatives) {
-    items.push({
-      key: `relative-${key}`,
-      label: key === "parents" && people.length === 1
-        ? PARENT_LABELS[people[0].gender === "male" ? "father" : "mother"][gender ?? "male"]
-        : relativeCategoryLabel(key, gender ?? "male", people),
-      value: renderRelativeList(people),
-      apply: (data) => applyRelatives(data, key, people),
-    })
-  }
+  for (const list of relatives) items.push(relativesItem(list, gender ?? "male"))
   if (familiesLine) {
     items.push({
       key: "families", label: "سطر العائلات", value: familiesLine,
@@ -815,14 +920,99 @@ export function parseObituaryText(input: string, today: string = todayISO()): Pa
   if (rx("بسم\\s+الله\\s+الرحمن").test(foldedText)) addDeceased("basmala", "البسملة", "إظهارها أعلى النعوة", { hasBasmala: true })
   if (rx("إنا\\s+لله").test(foldedText)) addDeceased("innaLillah", "إنّا لله وإنّا إليه راجعون", "إظهارها أسفل النعوة", { hasInnaLillah: true })
 
-  const unusedLines = lines.filter((line, i) => !used.has(i) && /\p{L}{2}/u.test(line) && !BOILERPLATE.test(fold(line)))
-  return { items, unused: items.length > 0 ? [...new Set([...unusedLines, ...unread])] : [] }
+  const unusedLines = groupContacts(
+    lines.filter((line, i) => !used.has(i) && /\p{L}{2}/u.test(line) && !BOILERPLATE.test(fold(line)))
+      .map((line) => trimPunctuation(line.replace(LIST_MARKER, "")) + (/:$/.test(line) ? ":" : ""))
+  )
+  return { items, unused: [...new Set([...unusedLines, ...unread])] }
+}
+
+function relativesItem({ key, customLabel, people }: RelativeList, gender: Gender): ParsedItem {
+  return {
+    key: `relative-${key}${customLabel ? `-${customLabel}` : ""}`,
+    label: key === "parents" && people.length === 1
+      ? PARENT_LABELS[people[0].gender === "male" ? "father" : "mother"][gender]
+      : relativeCategoryLabel(key, gender, people, customLabel),
+    value: renderRelativeList(people),
+    apply: (data) => applyRelatives(data, key, people, customLabel),
+  }
+}
+
+const PHONE = /\+?[\d٠-٩][\d٠-٩\s()\-.]{5,}[\d٠-٩]/g
+
+/** "للتعازي:" وتحتها أرقام الهواتف: سطر واحد يُربط مرة واحدة. */
+function groupContacts(lines: string[]): string[] {
+  const result: string[] = []
+  let heading = false
+  for (const line of lines) {
+    // عزل الاتجاه يُبقي "+1 (263) 556" مقروءاً من اليسار داخل نص عربي.
+    const isolated = line.replace(PHONE, (phone) => (/[^\d٠-٩]/.test(phone) ? `\u2066${phone}\u2069` : phone))
+    const hasPhone = line.search(PHONE) !== -1
+    const lastIsHeading = /:$/.test(result.at(-1) ?? "")
+    if (hasPhone && heading) result.push(`${result.pop()}${lastIsHeading ? " " : "، "}${isolated}`)
+    else result.push(isolated)
+    heading = /:$/.test(line) || (heading && hasPhone)
+  }
+  return result
+}
+
+// ---------- ربط سطر لم يُعرف مكانه بحقله ----------
+
+/** مكان يختاره المستخدم لسطر لم يُعرف: فئة قرابة، أو أحد حقول النعوة. */
+export type LinkTarget = `relative:${RelativeCategoryKey}` | "father" | "mother" | keyof typeof LINK_FIELDS
+
+type FieldWriter = (data: ObituaryData, text: string) => ObituaryData
+const deceasedField = (patch: (text: string, data: ObituaryData) => Partial<DeceasedInfo>): FieldWriter =>
+  (data, text) => ({ ...data, deceased: { ...data.deceased, ...patch(text, data) } })
+const funeralField = (patch: (text: string, data: ObituaryData) => Partial<FuneralInfo>): FieldWriter =>
+  (data, text) => ({ ...data, funeral: { ...data.funeral, ...patch(text, data) } })
+/** حقل حر قد تُربط به أسطر كثيرة: يُضاف النص إلى ما فيه، بلا تكرار. */
+const appended = (existing: string | undefined, text: string) =>
+  existing?.includes(text) ? existing : [existing?.trim(), text].filter(Boolean).join("، ")
+
+export const LINK_FIELDS = {
+  name: { label: "اسم الفقيد", write: deceasedField((text, { deceased }) => {
+    const { name, honorific } = parseName(text)
+    return { name, honorific: honorificForGender(honorific, deceased.gender) }
+  }) },
+  nickname: { label: "لقب تحت الاسم", write: deceasedField((nickname) => ({ nickname })) },
+  deathPlace: { label: "مكان الوفاة", write: deceasedField((deathPlaceNote) => ({ deathPlaceNote, showDeathInfo: true })) },
+  institution: { label: "الجهة الناعية", write: funeralField((institutionHeader) => ({ institutionHeader })) },
+  procession: { label: "مكان التشييع", write: funeralField((processionFrom) => ({ processionFrom })) },
+  prayer: { label: "مكان الصلاة", write: funeralField((prayerLocation) => ({ prayerLocation })) },
+  burial: { label: "مكان الدفن", write: funeralField((burialLocation) => ({ burialLocation })) },
+  general: { label: "التعزية العامة", write: funeralField((text, { funeral }) => ({ condolencesGeneral: appended(funeral.condolencesGeneral, text) })) },
+  men: { label: "تعزية الرجال", write: funeralField((text, { funeral }) => ({ condolencesMen: appended(funeral.condolencesMen, text) })) },
+  women: { label: "تعزية النساء", write: funeralField((text, { funeral }) => ({ condolencesWomen: appended(funeral.condolencesWomen, text), condolencesShared: false })) },
+  notes: { label: "ملاحظات إضافية", write: funeralField((text, { funeral }) => ({ extraNotes: appended(funeral.extraNotes, text) })) },
+  families: { label: "سطر العائلات", write: (data, text) => ({
+    ...data, customTexts: { ...data.customTexts, familiesLine: appended(data.customTexts?.familiesLine ?? defaultFamiliesLine(data), text) },
+  }) },
+} satisfies Record<string, { label: string; write: FieldWriter }>
+
+/** عنوان لم يُعرف قبل الأسماء أو المكان: "الأعزاء: خالد". */
+const withoutHeading = (line: string) => trimPunctuation(line.replace(/^[^:\d]{2,40}:\s*(?=\S)/, "")) || trimPunctuation(line)
+
+export function linkLine(line: string, target: LinkTarget, gender: Gender): ParsedItem {
+  const field = LINK_FIELDS[target as keyof typeof LINK_FIELDS]
+  if (field) {
+    // الهاتف وصاحبه يبقيان مع عنوانهما: "للتعازي: هيثم: +1…"
+    const text = ["notes", "general", "men", "women", "families"].includes(target) ? line.trim() : withoutHeading(line)
+    return { key: `linked-${line}`, label: field.label, value: text, apply: (data) => field.write(data, text) }
+  }
+  const parent = target === "father" ? "male" : target === "mother" ? "female" : undefined
+  const key = parent ? "parents" : (target.slice("relative:".length) as RelativeCategoryKey)
+  const names = withoutHeading(line)
+  let people = parsePeople(names, key)
+  if (people.length === 0) people = [{ ...createEmptyPerson(FIXED_GENDER_BY_CATEGORY[key] ?? "male"), name: names }]
+  const [assigned] = assignPeople([{ key, parent }], people)
+  return { ...relativesItem({ key, people: assigned.people }, gender), key: `linked-${line}` }
 }
 
 /** يملأ الفئة الفارغة أو يضيف إليها ما ليس فيها، ولا يحذف اسماً أدخله المستخدم. */
-function applyRelatives(data: ObituaryData, key: RelativeCategoryKey, people: Person[]): ObituaryData {
-  const existing = data.relatives.find((g) => g.categoryKey === key)
-  const group = existing ?? createEmptyRelativeGroup(key)
+function applyRelatives(data: ObituaryData, key: RelativeCategoryKey, people: Person[], customLabel?: string): ObituaryData {
+  const existing = data.relatives.find((g) => g.categoryKey === key && (key !== "custom" || g.customLabel === customLabel))
+  const group = existing ?? { ...createEmptyRelativeGroup(key), customLabel }
   let members: Person[]
   if (key === "parents") {
     const parent = (gender: Gender) => people.find((p) => p.gender === gender) ?? group.members.find((m) => m.gender === gender)

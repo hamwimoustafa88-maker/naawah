@@ -163,3 +163,30 @@ test("أسطر الأقارب في الملف المصدَّر هي أسطر ا�
     expect.soft(moved, font).toBe(0)
   }
 })
+
+// وضع Lockdown في iPhone يمنع خطوط الموقع في الصفحة ويسمح بها داخل الملف، فخرجت الأسماء عن الصفحة.
+for (const blocked of [true, false]) {
+  test(`خطوط الموقع ${blocked ? "الممنوعة لا تُضمَّن" : "المعروضة تُضمَّن"} في الملف`, async ({ page }) => {
+    if (blocked) await page.route("**/*", (route) => (/\.woff2?($|\?)/.test(route.request().url()) && route.request().resourceType() !== "fetch" ? route.abort() : route.fallback()))
+    await openSavedObituary(page, DENSE_OBITUARY)
+    await page.evaluate(() => {
+      const w = window as unknown as { captured: string[] }
+      w.captured = []
+      const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!
+      Object.defineProperty(HTMLImageElement.prototype, "src", {
+        ...src,
+        set(value: string) {
+          if (value.startsWith("data:image/svg+xml") && value.includes("foreignObject")) w.captured.push(decodeURIComponent(value))
+          src.set!.call(this, value)
+        },
+      })
+    })
+    const download = page.waitForEvent("download")
+    await page.getByRole("button", { name: pngButton }).first().click()
+    await page.getByRole("button", { name: CONTINUE }).click({ timeout: 1500 }).catch(() => {})
+    await download
+    const embedded = await page.evaluate(() => (window as unknown as { captured: string[] }).captured.map((svg) => /@font-face[^}]*base64/.test(svg)))
+    expect(embedded.length).toBeGreaterThan(0)
+    expect(embedded.every((value) => value === !blocked)).toBe(true)
+  })
+}

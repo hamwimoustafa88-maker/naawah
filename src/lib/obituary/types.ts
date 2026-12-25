@@ -240,6 +240,10 @@ export interface FuneralInfo {
   /** إلحاق "وعموم أهالي {areaResidentsName}" بآخر سطر العائلات. */
   includeAreaResidents?: boolean
   areaResidentsName?: string
+  /** إلحاق "وأنسبائهم" بعد العائلات. */
+  includeInlaws?: boolean
+  /** كلمة حرة تختم سطر العائلات، تُطبع بعدها نقطة. */
+  familiesClosing?: string
 }
 
 /**

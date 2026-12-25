@@ -2,7 +2,7 @@
 // الأصلي ("[اسم المسجد]") ظاهراً، فيعرف القارئ ما لم يُدخله بعد.
 
 import { calculateAge, formatDualDate, formatWeekdayName, toNumerals } from "./hijri"
-import { deceasedNameLine, lastNameOf, relativesBlocks } from "./render"
+import { deceasedNameLine, lastNameOf, prayerDayText, relativesBlocks } from "./render"
 import type { ObituaryData } from "./types"
 
 export type GuideField =
@@ -26,7 +26,7 @@ export function guideFieldValues(data: ObituaryData): GuideFieldValues {
   const prayerWeekday = formatWeekdayName(prayerDate)
   const prayerDay = prayerWeekday ? `يوم ${prayerWeekday}` : ""
   const age = deceased.birthDateISO ? calculateAge(deceased.birthDateISO, deceased.deathDateISO) : null
-  const timeAndPlace = [funeral.prayerTimeNote, prayerDay, funeral.prayerLocation && `في ${funeral.prayerLocation}`]
+  const timeAndPlace = [funeral.prayerTimeNote, prayerDayText(funeral.prayerTimeNote, prayerDate), funeral.prayerLocation && `في ${funeral.prayerLocation}`]
     .filter(Boolean)
     .join(" ")
 

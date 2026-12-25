@@ -58,6 +58,7 @@ export function FontPicker({
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const hoverCapable = useHoverCapable()
   const platform = usePlatform()
 
@@ -67,6 +68,11 @@ export function FontPicker({
     setOpen(false)
     onPreview?.(undefined)
   }
+
+  // اللوحة قصيرة على الهاتف كي تبقى النعوة ظاهرة، فقد تُفتح القائمة تحت حافتها.
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest" })
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -106,7 +112,7 @@ export function FontPicker({
       </button>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-black/25 bg-white py-1 shadow-lg">
+        <div ref={listRef} className="absolute inset-x-0 top-full z-20 mt-1 max-h-48 lg:max-h-64 overflow-y-auto rounded-lg border border-black/25 bg-white py-1 shadow-lg">
           <button
             type="button"
             {...previewProps(undefined)}

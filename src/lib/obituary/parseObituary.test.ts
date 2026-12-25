@@ -1,7 +1,7 @@
 // كل الأسماء والأماكن هنا مختلقة.
 import { describe, expect, it } from "vitest"
 import { createEmptyData, withDefaultDates } from "@/store/editorStore"
-import { applyParsedItems, parseObituaryText } from "./parseObituary"
+import { applyParsedItems, linkLine, parseObituaryText } from "./parseObituary"
 import { missingEssentials, sectionStatus, suggestedAdditions } from "./progress"
 import { condolenceLines, familiesLine, funeralSentence, identityLine, relativesBlocks } from "./render"
 
@@ -114,5 +114,127 @@ describe("progress — ما ينقص النعوة", () => {
     for (const navId of ["static:identity", "static:prayer-burial", "static:condolences", `relative:${sons.id}`]) {
       expect(sectionStatus(data, navId), navId).toBe("done")
     }
+  })
+})
+
+/** نص منسوخ من أداة ذكاء اصطناعي: "\" آخر السطر، وأسطر فارغة، وقوائم بشرطات. */
+const MARKDOWN = `## نعوة
+انتقلت إلى رحمة الله تعالى المرحومة **الحاجة سميرة وديع الكردي**\\
+**والدها:** المرحوم الحاج وديع نايف الكردي.\\
+**والدتها:** المرحومة ليلى سعيد الكردي
+
+**أشقاؤها:**
+
+- المرحوم المهندس نايف وديع الكردي، زوجته سناء عويني.
+- هاني، زوجته سارية الخولي.
+
+- سعد، زوجته رانيا قصار.
+
+**شقيقاتها:** الحاجة بشرى والحاجة إيمان
+**أعمامها:**\\
+- المرحوم الحاج رفيق نايف الكردي.
+- المرحوم عصمت نايف الكردي.
+
+**أخوالها:**\\
+المرحوم الحاج محمد توفيق الكردي، المرحوم الحاج ناظم سعيد الكردي
+**خالاتها:** المرحومة الحاجة نعيمة سعيد الكردي،
+الحاجة فهيمة سعيد الكردي.
+
+**للتعازي:**\\
+هاني: +1 (263) 555-0101\\
+سعد: +1 (514) 555-0102
+**الآسفون:**
+
+آل الكردي، آل رحال
+
+يرجى مراجعة الأسماء التي لم تكن واضحة تماماً في الخط.`
+
+const lists = (data: ReturnType<typeof fill>) => relativesBlocks(data).map((g) => `${g.label}: ${g.text}`)
+
+describe("parseObituaryText — نص منسّق بأسطر فارغة وقوائم", () => {
+  it("يوزّع كل الأقارب ويُبقي أزواجهم معهم", () => {
+    const data = fill(MARKDOWN)
+    expect(data.deceased).toMatchObject({ gender: "female", honorific: "الحاجة", name: "سميرة وديع الكردي" })
+    expect(lists(data)).toEqual([
+      "والدها: المرحوم الحاج وديع نايف الكردي",
+      "والدتها: المرحومة ليلى سعيد الكردي",
+      "أشقاؤها: المرحوم المهندس نايف وديع الكردي زوجته سناء عويني وهاني زوجته سارية الخولي وسعد زوجته رانيا قصار",
+      "شقيقاتها: الحاجة بشرى والحاجة إيمان",
+      "أعمامها: المرحوم الحاج رفيق نايف الكردي والمرحوم عصمت نايف الكردي",
+      "أخوالها: المرحوم الحاج محمد توفيق الكردي والمرحوم الحاج ناظم سعيد الكردي",
+      "خالاتها: المرحومة الحاجة نعيمة سعيد الكردي والحاجة فهيمة سعيد الكردي",
+    ])
+    expect(familiesLine(data)).toBe("الآسفون: آل الكردي، آل رحال")
+  })
+
+  it("يجمع أرقام التعزية في سطر واحد ولا يعدّ الملاحظة اسماً", () => {
+    expect(read(MARKDOWN).unused.map((l) => l.replace(/[\u2066\u2069]/g, ""))).toEqual([
+      "للتعازي: هاني: +1 (263) 555-0101، سعد: +1 (514) 555-0102",
+      "يرجى مراجعة الأسماء التي لم تكن واضحة تماما في الخط",
+    ])
+  })
+
+  it("اسم «توفيق» لا يُقرأ فعل وفاة", () => {
+    expect(values("المرحوم محمد توفيق النجار\nأولاده: توفيق وعمر")).toEqual({ gender: "ذكر", name: "محمد توفيق النجار", "relative-sons": "توفيق وعمر" })
+  })
+
+  it("الأسماء تحت أول اسم تتبع العنوان نفسه", () => {
+    expect(values("المرحوم سامر خالد النجار\nأشقاؤه: عمر\nمحمود النجار\nالحاج خالد زوجته هدى\nيصلى على جثمانه في مسجد الرحمة")).toMatchObject({
+      "relative-brothers": "عمر ومحمود النجار والحاج خالد زوجته هدى", prayer: "مسجد الرحمة",
+    })
+  })
+})
+
+describe("parseObituaryText — عناوين القرابة", () => {
+  const name = "المرحوم سامر خالد النجار\n"
+  it.each([
+    ["والد الفقيد: خالد النجار", "relative-parents", "خالد النجار"],
+    ["والداه: خالد النجار وفاطمة حمود", "relative-parents", "خالد النجار وفاطمة حمود"],
+    ["أشقاء الفقيد: عمر وبلال", "relative-brothers", "عمر وبلال"],
+    ["أبناء المرحوم: عمر وبلال", "relative-sons", "عمر وبلال"],
+    ["أولاده وبناته: عمر وبلال وهدى", "relative-daughters", "هدى"],
+    ["أبناء أعمام الفقيد: عمر وبلال", "relative-cousins_paternal", "عمر وبلال"],
+    ["حماه: الحاج عمر قاسم", "relative-custom-حماه", "الحاج عمر قاسم"],
+    ["١- أولاده: عمر، بلال", "relative-sons", "عمر وبلال"],
+  ])("%s", (line, key, value) => {
+    expect(values(name + line)).toMatchObject({ [key]: value })
+  })
+
+  it("فئتان مخصّصتان بتسميتين مختلفتين لا تختلطان", () => {
+    expect(lists(fill(`${name}حماه: عمر قاسم\nجده: نايف النجار`))).toEqual(["حماه: عمر قاسم", "جده: نايف النجار"])
+  })
+
+  it("اسم الفقيد بعد قائمة تبدأ بـ«والد» لا يضيع", () => {
+    expect(values("ننعى إليكم وفاة\nالحاج سامر خالد النجار\nأولاده: عمر\n\nعائلة النجار")).toMatchObject({ name: "الحاج سامر خالد النجار", "relative-sons": "عمر" })
+  })
+})
+
+describe("بعد صلاة الجمعة", () => {
+  it("بلا تاريخ تعني الجمعة المقبلة، ولا يتكرر اليوم في الجملة", () => {
+    const data = fill("المرحوم سامر خالد النجار\nيصلى على جثمانه بعد صلاة الجمعة في مسجد الرحمة")
+    expect(data.funeral.burialDateISO).toBe("2026-12-25")
+    expect(funeralSentence(data)).toContain("بعد صلاة الجمعة الواقع في")
+  })
+
+  it("يوم آخر يبقى مذكوراً", () => {
+    const data = fill("المرحوم سامر خالد النجار\nيصلى على جثمانه بعد صلاة العصر يوم الجمعة في مسجد الرحمة")
+    expect(funeralSentence(data)).toContain("بعد صلاة العصر يوم الجمعة الواقع في")
+  })
+})
+
+describe("linkLine — ربط سطر لم يُعرف", () => {
+  const start = fill("المرحوم سامر خالد النجار\nأشقاؤه: عمر")
+  const link = (line: string, target: Parameters<typeof linkLine>[1]) => applyParsedItems(start, [linkLine(line, target, "male")])
+
+  it("يضيف الأسماء إلى فئة موجودة أو جديدة", () => {
+    expect(lists(link("المرحوم محمود، زوجته هدى قاسم", "relative:brothers"))).toEqual(["أشقاؤه: عمر والمرحوم محمود زوجته هدى قاسم"])
+    expect(lists(link("الأعزاء: وليد وبلال", "relative:sons"))).toEqual(["أولاده: وليد وبلال", "شقيقه: عمر"])
+    expect(lists(link("خالد النجار", "father"))).toEqual(["والده: خالد النجار", "شقيقه: عمر"])
+  })
+
+  it("يملأ حقول الجنازة والملاحظات بلا محو ما فيها", () => {
+    expect(link("المكان: مسجد النور", "prayer").funeral.prayerLocation).toBe("مسجد النور")
+    const twice = applyParsedItems(start, ["للتواصل: 70123456", "لا تُقبل الأكاليل"].map((l) => linkLine(l, "notes", "male")))
+    expect(twice.funeral.extraNotes).toBe("للتواصل: 70123456، لا تُقبل الأكاليل")
   })
 })

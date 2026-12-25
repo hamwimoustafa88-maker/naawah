@@ -6,7 +6,7 @@
 // الفعلي في النعوة، نفس الحساب بالضبط عبر lib/obituary/photoCrop.ts).
 
 import { useRef, useState } from "react"
-import { ImagePlus, Minus, Plus, X } from "lucide-react"
+import { ImagePlus, Loader2, Minus, Plus, X } from "lucide-react"
 import { useEditorStore } from "@/store/editorStore"
 import { Label } from "@/components/ui/Field"
 import { PhotoCropper } from "@/components/editor/PhotoCropper"
@@ -15,8 +15,8 @@ import {
   PHOTO_SIZE_SCALE_MAX, PHOTO_SIZE_SCALE_MIN, PHOTO_SIZE_SCALE_STEP, photoCornerRadius,
 } from "@/lib/obituary/photoCrop"
 import type { PhotoCorners } from "@/lib/obituary/types"
-import { blobToDataUrl } from "@/lib/utils/blobDataUrl"
 import { cn } from "@/lib/utils/cn"
+import { PhotoError, preparePhoto } from "@/lib/utils/preparePhoto"
 
 /** زرا تكبير/تصغير حجم إطار الصورة نفسه على الصفحة (لا محتواها الداخلي — راجع
  * PhotoCropper.tsx لذلك) — بخطوات ١٠٪، نفس نمط أزرار تكبير المخطوطات القرآنية. */
@@ -48,32 +48,9 @@ function PhotoSizeStepper({ value, onChange }: { value: number; onChange: (v: nu
   )
 }
 
-/** أطول ضلع يكفي الطباعة، وصور الهاتف الأكبر تثقل الحفظ والمعاينة والتصدير بلا فائدة. */
-const MAX_PHOTO_SIDE_PX = 2400
-
-/**
- * يتأكد أن المتصفح يقدر أن يعرض الصورة (HEIC مثلاً لا تُعرض على ويندوز، وصورة مكسورة
- * تُفشل التصدير كله)، ويصغّر الكبيرة. يرمي خطأ إن تعذّر عرضها.
- */
-async function preparePhoto(file: File): Promise<string> {
-  const url = URL.createObjectURL(file)
-  try {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    const ratio = MAX_PHOTO_SIDE_PX / Math.max(img.naturalWidth, img.naturalHeight)
-    if (ratio >= 1) return await blobToDataUrl(file)
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.round(img.naturalWidth * ratio)
-    canvas.height = Math.round(img.naturalHeight * ratio)
-    const context = canvas.getContext("2d")
-    if (!context) return await blobToDataUrl(file)
-    context.drawImage(img, 0, 0, canvas.width, canvas.height)
-    // PNG وWebP قد تكونان بخلفية شفافة، وJPEG يجعلها سوداء.
-    return /png|webp/.test(file.type) ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.92)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+const PHOTO_ERRORS = {
+  unreadable: "لم تصل الصورة من الجهاز. إن كانت محفوظة في السحابة (Google Photos أو iCloud) فافتحها هناك أولاً حتى تُنزَّل، ثم اخترها من جديد.",
+  unsupported: "تعذّر فتح هذه الصورة، وقد يكون ملفها تالفاً. التقط لها لقطة شاشة وارفع اللقطة.",
 }
 
 function PhotoCornersPicker({ value, onChange }: { value: PhotoCorners | undefined; onChange: (corners: PhotoCorners | undefined) => void }) {
@@ -116,17 +93,20 @@ export function PhotoUpload() {
   const photoSideBySide = useEditorStore((s) => s.data.deceased.photoSideBySide ?? false)
   const update = useEditorStore((s) => s.updateDeceased)
   const inputRef = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return
-    setError(false)
+    setError(null)
+    setPreparing(true)
     const { archiveKey } = useEditorStore.getState()
-    const dataUrl = await preparePhoto(file).catch(() => null)
-    if (!dataUrl) {
-      setError(true)
-      return
-    }
+    const dataUrl = await preparePhoto(file).catch((err) => {
+      setError(PHOTO_ERRORS[err instanceof PhotoError ? err.reason : "unsupported"])
+      return null
+    })
+    setPreparing(false)
+    if (!dataUrl) return
     if (useEditorStore.getState().archiveKey !== archiveKey) return
     // صورة جديدة = وضعية جديدة دائماً (لا نُبقي تكبير/تحريك/حجم الصورة السابقة
     // عالقاً على صورة مختلفة تماماً).
@@ -165,10 +145,11 @@ export function PhotoUpload() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="flex h-24 w-18 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-black/25 text-black/60 hover:border-accent hover:text-accent"
+            disabled={preparing}
+            className="flex h-24 w-18 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-black/25 text-black/60 hover:border-accent hover:text-accent"
           >
-            <ImagePlus size={18} />
-            <span className="text-[10px]">إضافة</span>
+            {preparing ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+            <span role="status" className="text-[10px]">{preparing ? "جارٍ التجهيز…" : "إضافة"}</span>
           </button>
           <p className="text-xs leading-relaxed text-black/65">
             تُعرض دائماً داخل إطار طولي ثابت (٧×١٠سم تقريباً) بصرف النظر عن اتجاه الصورة —
@@ -208,7 +189,7 @@ export function PhotoUpload() {
       />
       {error && (
         <p role="alert" className="mt-2 text-xs text-red-700">
-          تعذّر فتح هذه الصورة. جرّب صورة بصيغة JPG أو PNG، أو التقط لقطة شاشة لها وارفعها.
+          {error}
         </p>
       )}
     </div>

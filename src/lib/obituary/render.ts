@@ -197,6 +197,13 @@ export function relativesBlocks(data: ObituaryData): RenderedRelativeGroup[] {
   return blocks
 }
 
+/** "يوم الجمعة"، وفارغ بعد "بعد صلاة الجمعة" في يوم جمعة: الصلاة نفسها تذكر اليوم، فلا يتكرّر. */
+export function prayerDayText(prayerTimeNote: string | undefined, isoDate: string): string {
+  const weekday = formatWeekdayName(isoDate)
+  if (!weekday || (weekday === "الجمعة" && /صلاة\s+الجمعة\s*$/.test(prayerTimeNote ?? ""))) return ""
+  return `يوم ${weekday}`
+}
+
 export function funeralSentence(data: ObituaryData): string {
   const words = DECEASED_WORDS[data.deceased.gender]
   // تاريخ الصلاة/الدفن قد يختلف عن تاريخ الوفاة (الدفن غالباً بعد يوم أو أكثر) —
@@ -208,14 +215,13 @@ export function funeralSentence(data: ObituaryData): string {
     numerals: data.format.numerals,
     months: data.format.months,
   })
-  const weekday = formatWeekdayName(burialDate)
   const parts = [
     words.sayusalla,
     "على",
     words.jasad,
     words.tahir,
     data.funeral.prayerTimeNote,
-    weekday ? `يوم ${weekday}` : "",
+    prayerDayText(data.funeral.prayerTimeNote, burialDate),
     dateStr ? `الواقع في ${dateStr}` : "",
     placeAfter("في", data.funeral.prayerLocation),
   ]
@@ -242,14 +248,13 @@ export function funeralSentenceCore(data: ObituaryData): string {
     numerals: data.format.numerals,
     months: data.format.months,
   })
-  const weekday = formatWeekdayName(burialDate)
   const parts = [
     words.sayusalla,
     "على",
     words.jasad,
     words.tahir,
     data.funeral.prayerTimeNote,
-    weekday ? `يوم ${weekday}` : "",
+    prayerDayText(data.funeral.prayerTimeNote, burialDate),
     dateStr ? `الواقع في ${dateStr}` : "",
   ]
   return parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim()
@@ -402,11 +407,15 @@ function parentSurnames(data: ObituaryData): string[] {
   return [...new Set([fatherSurname, motherSurname].filter(Boolean))]
 }
 
-/** يُلحق "وعموم أهالي {المنطقة}" بآخر السطر إن فعّلها المستخدم. */
-function withAreaResidents(line: string, funeral: FuneralInfo): string {
+/** إضافات آخر السطر بترتيبها: "وعموم أهالي {المنطقة}" ثم "وأنسبائهم" ثم الكلمة الحرة وبعدها نقطة. */
+function withFamiliesEnding(names: string, funeral: FuneralInfo): string {
+  let line = names
   const area = funeral.includeAreaResidents ? funeral.areaResidentsName?.trim() : ""
-  if (!area) return line
-  return line ? `${line}، وعموم أهالي ${area}` : `${FAMILIES_LINE_PREFIX}عموم أهالي ${area}`
+  if (area) line = line ? `${line}، وعموم أهالي ${area}` : `${FAMILIES_LINE_PREFIX}عموم أهالي ${area}`
+  if (line && funeral.includeInlaws) line += " وأنسبائهم"
+  const closing = funeral.familiesClosing?.trim().replace(/[.\s]+$/, "")
+  if (line && closing) line += `${/^[،,]/.test(closing) ? "" : " "}${closing}.`
+  return line
 }
 
 /** سطر العائلات — مُشتق تلقائياً من الأقارب افتراضياً، قابل للتخصيص الحرّ عبر
@@ -414,7 +423,7 @@ function withAreaResidents(line: string, funeral: FuneralInfo): string {
  * defaultFamiliesLine (طرابلس وشمال لبنان حصراً، عبر template.familiesLineScope). */
 export function familiesLine(data: ObituaryData, scope: FamiliesScope = "all"): string {
   const line = data.customTexts?.familiesLine ?? familiesLineFrom(familySurnames(data, scope))
-  return withAreaResidents(line, data.funeral)
+  return withFamiliesEnding(line, data.funeral)
 }
 
 /** بداية جاهزة لحقل "من أين سيُشيَّع الجثمان" يكمل المستخدم بعدها. */

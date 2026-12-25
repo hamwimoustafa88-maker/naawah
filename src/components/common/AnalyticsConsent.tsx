@@ -48,6 +48,12 @@ function subscribe(listener: () => void) {
 // الخادم يرى undefined (لا شريط) ثم يصحَّح بعد الترطيب بلا وميض hydration.
 const useChoice = () => useSyncExternalStore<Choice | undefined>(subscribe, readChoice, () => undefined)
 
+/** لا شريط موافقة ظاهراً الآن. */
+export const useAnalyticsDecided = () => {
+  const choice = useChoice()
+  return !GA_ID || (choice !== null && choice !== undefined)
+}
+
 function ConsentButtons({ className }: { className: string }) {
   return (
     <>

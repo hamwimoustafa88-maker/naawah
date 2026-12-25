@@ -218,7 +218,9 @@ test("صورة أكبر من الحد تُصغَّر عند الإرسال وت�
     input.files = transfer.files
     input.dispatchEvent(new Event("change", { bubbles: true }))
   })
-  await expect(canvas(page).locator('img[src^="data:image/png"]')).toHaveCount(1, { timeout: 15_000 })
+  const photo = canvas(page).locator('img[src^="data:image/"]')
+  await expect(photo).toHaveCount(1, { timeout: 15_000 })
+  expect((await photo.getAttribute("src"))!.length).toBeGreaterThan(2 * 1024 * 1024)
   const link = await createLink(page)
   expect([...server.drafts.values()][0].body.length).toBeLessThan(2 * 1024 * 1024)
   const other = await secondDevice(browser, server, link)

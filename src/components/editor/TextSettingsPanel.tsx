@@ -10,10 +10,9 @@
 // z-index في CreateHeader.tsx)، فالجوال يستعمل هذا القسم مباشرة داخل البوتوم-شيت
 // بدل الزر المنبثق الصغير.
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { X } from "lucide-react"
 import { useEditorStore } from "@/store/editorStore"
-import { cn } from "@/lib/utils/cn"
 import { Checkbox, Label } from "@/components/ui/Field"
 import { Button } from "@/components/ui/Button"
 import { FontPicker } from "@/components/editor/FontPicker"
@@ -89,6 +88,27 @@ export function TextSettingsFields() {
   )
 }
 
+const PANEL_GAP_PX = 12
+const PANEL_WIDTH_PX = 288
+
+/**
+ * موضع اللوحة بجانب المعاينة لا فوقها، كي يرى المستخدم أثر كل تغيير وهو يعدّله. تقف فوق عمود
+ * الحقول بمحاذاة الزر الذي فتحها، وتُحصر داخل الشاشة.
+ */
+function besidePreview(trigger: HTMLElement, placement: "up" | "down"): CSSProperties {
+  const preview = document.getElementById("obituary-canvas")?.getBoundingClientRect()
+  const button = trigger.getBoundingClientRect()
+  const left = Math.min((preview?.right ?? button.right) + PANEL_GAP_PX, window.innerWidth - PANEL_WIDTH_PX - PANEL_GAP_PX)
+  return {
+    left,
+    width: PANEL_WIDTH_PX,
+    maxHeight: `calc(100vh - ${placement === "down" ? button.bottom + PANEL_GAP_PX * 2 : PANEL_GAP_PX * 2}px)`,
+    ...(placement === "down"
+      ? { top: button.bottom + PANEL_GAP_PX }
+      : { bottom: Math.max(PANEL_GAP_PX, window.innerHeight - button.bottom) }),
+  }
+}
+
 export function TextSettingsPanel({
   placement = "up",
   triggerSize = "md",
@@ -103,6 +123,15 @@ export function TextSettingsPanel({
 }) {
   const [open, setOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<CSSProperties>()
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => panelRef.current && setPosition(besidePreview(panelRef.current, placement))
+    place()
+    window.addEventListener("resize", place)
+    return () => window.removeEventListener("resize", place)
+  }, [open, placement])
 
   // إغلاق اللوحة عند النقر خارجها أو عند الضغط على Esc
   useEffect(() => {
@@ -135,13 +164,10 @@ export function TextSettingsPanel({
 
       {open && (
         <div
-          className={cn(
-            // left-0 إلزامي: بلا مرساة أفقية صريحة، تنزلق اللوحة إلى الموضع الساكن
-            // الافتراضي فتفيض خارج حافة الصفحة عند اقتراب الزر من حافتها (عطل حقيقي
-            // صادفناه في ترويسة CreateHeader القريبة من الحافة اليسرى).
-            "absolute left-0 z-10 w-72 rounded-xl border border-black/20 bg-white p-4 shadow-lg",
-            placement === "up" ? "bottom-full mb-2" : "top-full mt-2"
-          )}
+          role="dialog"
+          aria-label="إعدادات النصوص"
+          style={position}
+          className="fixed z-10 overflow-x-hidden overflow-y-auto rounded-xl border border-black/20 bg-white p-4 text-foreground shadow-lg"
         >
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-bold">إعدادات النصوص</p>

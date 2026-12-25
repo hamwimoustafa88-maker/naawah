@@ -24,7 +24,7 @@ import { HonorificSelect } from "@/components/editor/HonorificSelect"
 import { cn } from "@/lib/utils/cn"
 import { Card, CardTitle } from "@/components/ui/Card"
 import { Button } from "@/components/ui/Button"
-import { Checkbox, Input, Select, Textarea, Toggle } from "@/components/ui/Field"
+import { Checkbox, FieldGroup, Input, Select, Textarea, Toggle } from "@/components/ui/Field"
 
 /**
  * تلميحا مكان (placeholder) — لا سطر منفصل — يظهران فقط في فئة "الوالدين"
@@ -250,7 +250,7 @@ export function AddRelativeCategoryField({ onAdded }: { onAdded?: (groupId: stri
  */
 export function FamiliesField() {
   const updateFuneral = useEditorStore((s) => s.updateFuneral)
-  const { includeAreaResidents, areaResidentsName } = useEditorStore((s) => s.data.funeral)
+  const { includeAreaResidents, areaResidentsName, includeInlaws, familiesClosing } = useEditorStore((s) => s.data.funeral)
 
   return (
     <div data-section="static:families" className="flex flex-col gap-3">
@@ -268,6 +268,18 @@ export function FamiliesField() {
           onChange={(e) => updateFuneral({ areaResidentsName: e.target.value })}
         />
       )}
+      <Checkbox
+        label="إضافة «وأنسبائهم» بعد الأسماء"
+        checked={includeInlaws ?? false}
+        onChange={(e) => updateFuneral({ includeInlaws: e.target.checked })}
+      />
+      <FieldGroup label="كلمة في آخر العبارة (اختياري، تليها نقطة)">
+        <Input
+          placeholder="مثال: الكرام"
+          value={familiesClosing ?? ""}
+          onChange={(e) => updateFuneral({ familiesClosing: e.target.value })}
+        />
+      </FieldGroup>
     </div>
   )
 }

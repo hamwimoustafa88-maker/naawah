@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next"
 import Script from "next/script"
 import { AnalyticsConsent } from "@/components/common/AnalyticsConsent"
+import { InstallPrompt } from "@/components/common/InstallPrompt"
+import { INSTALL_CAPTURE_SCRIPT } from "@/lib/pwa/install"
 import { ServiceWorkerRegister } from "@/components/common/ServiceWorkerRegister"
 import {
   Amiri, Amiri_Quran, Aref_Ruqaa_Ink, Cairo, Reem_Kufi_Ink, Scheherazade_New, Tajawal,
@@ -117,9 +119,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="edit-key" strategy="beforeInteractive">
           {EDIT_KEY_SCRIPT}
         </Script>
+        <Script id="install-capture" strategy="beforeInteractive">
+          {INSTALL_CAPTURE_SCRIPT}
+        </Script>
         {children}
         <ServiceWorkerRegister />
         <AnalyticsConsent />
+        <InstallPrompt />
       </body>
     </html>
   )

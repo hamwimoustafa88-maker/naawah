@@ -53,6 +53,9 @@ const ORDER_SCREEN_ID = "order-relatives"
 const EXTRA_SCREEN_ID = "extra-settings"
 const isToolScreen = (id: string | null) => id === PASTE_SCREEN_ID || id === ORDER_SCREEN_ID || id === EXTRA_SCREEN_ID
 
+/** تبقى النعوة ظاهرة فوق اللوحة في هذا القسم: كل ما فيه يُختار بالنظر إلى أثره. */
+const PEEK_NAV_ID = "static:text-settings"
+
 /** أقسام نادرة الاستعمال تُجمع في القائمة تحت «إعدادات إضافية» كي تقصر شبكة القائمة. */
 const EXTRA_SECTION_IDS = new Set(["fill-gap", "custom-texts", "date-format"])
 
@@ -85,6 +88,10 @@ export function MobileEditorView() {
   // كائن جديد مع كل طلب، فيعمل الوميض أيضاً عند النقر على السطر نفسه مرتين.
   const [revealTarget, setRevealTarget] = useState<EditTarget | null>(null)
   const missingCount = missingEssentials(data).length
+  const peeking = sheetOpen && requestedId === PEEK_NAV_ID
+  useEffect(() => {
+    if (peeking) window.scrollTo({ top: 0, behavior: "smooth" })
+  }, [peeking])
 
   const openMenu = () => {
     setActiveId(null)
@@ -341,7 +348,7 @@ export function MobileEditorView() {
     ) : undefined
 
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 pb-28">
+    <div className={cn("flex flex-col gap-4 px-4 py-6", peeking ? "pb-[46dvh]" : "pb-28")}>
       <div className="w-full overflow-x-hidden overflow-y-auto rounded-lg">
         <EditableCanvas onEdit={openTarget}>
           <ResponsiveCanvasFrame>
@@ -404,7 +411,7 @@ export function MobileEditorView() {
         )}
       </button>
 
-      <BottomSheet open={sheetOpen} onClose={closeSheet} title={sheetTitle} screenId={activeId} onBack={onBack} footer={sheetFooter}>
+      <BottomSheet open={sheetOpen} onClose={closeSheet} title={sheetTitle} screenId={activeId} peek={peeking} onBack={onBack} footer={sheetFooter}>
         {sheetBody}
       </BottomSheet>
     </div>

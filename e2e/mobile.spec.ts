@@ -625,3 +625,17 @@ test.describe("شريط الموافقة على التحليلات", () => {
     await expect(page.locator('script[src*="googletagmanager"]').first()).toBeAttached()
   })
 })
+
+test("إعدادات النصوص: النعوة ظاهرة فوق اللوحة وتُمرَّر", async ({ page }) => {
+  await sheet(page).getByRole("button", { name: "إعدادات النصوص" }).click()
+  await page.waitForTimeout(500)
+  const panel = (await sheet(page).getByText("خط جميع النصوص").first().locator("xpath=ancestor::*[contains(@class,'rounded-t-2xl')]").boundingBox())!
+  expect(panel.y).toBeGreaterThan(844 * 0.5)
+  const preview = (await mobileCanvas(page).boundingBox())!
+  expect(preview.y).toBeLessThan(panel.y - 200)
+  await page.mouse.move(195, 350)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50)
+  await sheet(page).getByRole("button", { name: "رجوع" }).click()
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden")
+})

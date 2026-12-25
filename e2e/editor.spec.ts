@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import {
   canvas, DENSE_OBITUARY, expect, fieldAfterLabel, nameInput, openEditor, openSavedObituary, pageFit, PASTED_MESSAGE, prayerInput, relativeCard, test,
@@ -679,4 +680,50 @@ test("حواف الصورة تتغيّر في المعاينة وإطار الت
   await expect.poll(radius).toBe("50%")
   await picker.getByRole("button", { name: "مستقيمة" }).click()
   await expect.poll(radius).toBe("0px")
+})
+
+for (const file of ["photo.heic", "photo.webp", "photo.avif", "photo.gif"]) {
+  test(`صورة ${file} تُقبل ولو وصلت بنوع مجهول`, async ({ page }) => {
+    const input = page.locator('input[type="file"][accept="image/*"]').first()
+    await input.setInputFiles({ name: "IMG_0001", mimeType: "", buffer: await readFile(`e2e/files/${file}`) })
+    const photo = page.getByAltText("معاينة صورة الفقيد").first()
+    await expect(photo).toBeVisible({ timeout: 30_000 })
+    // صيغة يعرضها كل جهاز، لأن النعوة قد تُفتح على هاتف آخر.
+    await expect(photo).toHaveAttribute("src", /^data:image\/(jpeg|png|webp);/)
+    expect(await photo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  })
+}
+
+test("سطر لم يُعرف مكانه يُربط بقائمة، والأسماء بعده تلحق به", async ({ page }) => {
+  await page.locator("button:visible", { hasText: "لصق نص نعوة كامل" }).click()
+  await page.getByLabel("نص النعوة").fill("كريم اختبار سلوم\nنبيل اختبار سلوم\nعادل اختبار سلوم")
+  const unknown = page.getByRole("list", { name: "أسطر لم يُعرف مكانها" })
+  await expect(unknown.getByRole("listitem")).toHaveCount(3)
+  await unknown.getByLabel("مكان السطر: كريم اختبار سلوم").selectOption({ label: "أشقاؤه" })
+  await unknown.getByRole("button", { name: /أضف الأسطر التالية/ }).click()
+  await page.getByRole("button", { name: "تعبئة الحقول المحددة" }).click()
+  const brothers = canvas(page).locator('[data-edit^="relative:"]').filter({ hasText: "كريم" })
+  await expect(brothers).toContainText("نبيل اختبار سلوم")
+  await expect(brothers).toContainText("عادل اختبار سلوم")
+})
+
+test("إعدادات النصوص لا تغطي النعوة، من الترويسة ومن أسفل المعاينة", async ({ page }) => {
+  const triggers = page.locator("button:visible").filter({ hasText: "إعدادات النصوص" })
+  const count = await triggers.count()
+  expect(count).toBeGreaterThan(0)
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (let i = 0; i < count; i++) {
+      await triggers.nth(i).click()
+      const panel = page.getByRole("dialog", { name: "إعدادات النصوص" })
+      const box = (await panel.boundingBox())!
+      const preview = (await canvas(page).boundingBox())!
+      expect(box.x, `${width}/${i}`).toBeGreaterThanOrEqual(preview.x + preview.width)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(800)
+      await page.keyboard.press("Escape")
+      await expect(panel).toHaveCount(0)
+    }
+  }
 })
