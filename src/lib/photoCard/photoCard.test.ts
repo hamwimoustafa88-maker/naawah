@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { SAMPLE_OBITUARY_DATA } from "@/lib/obituary/defaults"
 import type { ObituaryData, PhotoCard } from "@/lib/obituary/types"
 import {
   CARD_HEIGHT_PX, CARD_VERSES, CARD_WIDTH_PX, boundedOffset, cardExtraIds, cardItemLabel, defaultCardText, isCardItemAbsent, isPhotoCard, nextExtraId, photoBox,
-  photoFades, resolveCardItem, resolveCardPhoto, resolveCardVerse, snappedOffset,
+  VERSE_RATIOS, defaultLineWidth, photoFades, resolveCardItem, resolveCardPhoto, resolveCardVerse, snappedOffset, withCardTemplate,
 } from "./photoCard"
+import { CARD_TEMPLATES, getCardTemplate } from "./templates"
 
 const PHOTO = "data:image/png;base64,AAAA"
 const withCard = (photoCard: PhotoCard, deceased: Partial<ObituaryData["deceased"]> = {}): ObituaryData => ({
@@ -62,6 +64,48 @@ describe("المخطوطة والنصوص الحرّة", () => {
   })
 })
 
+describe("أشكال البطاقة", () => {
+  const card: PhotoCard = {
+    colorPhoto: true,
+    items: { name: { dx: 40, scale: 1.2, text: "أبو سامر" }, verse: { dy: -20 }, intro: { hidden: true }, "extra-1": { text: "الفاتحة", dy: 30 } },
+  }
+
+  it("ستة أشكال، وغير المعروف يعود إلى الأول", () => {
+    expect(new Set(CARD_TEMPLATES.map((template) => template.id)).size).toBe(6)
+    expect(getCardTemplate("غير معروف").id).toBe("night")
+    expect(getCardTemplate(undefined).id).toBe("night")
+  })
+
+  it("التبديل يُبقي النصوص ويعيد الأماكن إلى تصميم الشكل الجديد", () => {
+    const ivory = withCardTemplate(card, "ivory")
+    expect(ivory).toMatchObject({ templateId: "ivory", colorPhoto: true })
+    expect(ivory.items).toEqual({ name: { text: "أبو سامر" }, intro: { hidden: true }, "extra-1": { text: "الفاتحة" } })
+  })
+
+  it("العودة إلى شكل تعيد أماكنه، بلا نص حرّ حُذف بينهما", () => {
+    expect(withCardTemplate(withCardTemplate(card, "ivory"), "night").items).toEqual(card.items)
+    const ivory = withCardTemplate(card, "ivory")
+    const items = { ...ivory.items }
+    delete items["extra-1"]
+    expect(withCardTemplate({ ...ivory, items }, "night").items).not.toHaveProperty("extra-1")
+  })
+
+  it("الشكل يحدّد عرض السطر وما يُخفى في البداية، وبلا صورة تتوسّط النصوص", () => {
+    const withTemplate = (templateId: string, photoDataUrl?: string) => withCard({ templateId }, { photoDataUrl })
+    expect(defaultLineWidth("name", withTemplate("night", PHOTO))).toBe(480)
+    expect(defaultLineWidth("name", withTemplate("night"))).toBe(820)
+    expect(resolveCardItem("intro", withTemplate("portrait", PHOTO)).hidden).toBe(true)
+    expect(resolveCardItem("intro", withTemplate("night", PHOTO)).hidden).toBe(false)
+  })
+
+  it("نسب الرسمات تطابق ملفاتها", () => {
+    for (const verse of CARD_VERSES.filter((item) => item.file)) {
+      const [, width, height] = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(readFileSync(`public/calligraphy/handmade/${verse.file}.svg`, "utf8"))!
+      expect(VERSE_RATIOS[verse.file!], verse.file).toBeCloseTo(Number(width) / Number(height), 1)
+    }
+  })
+})
+
 describe("صورة البطاقة", () => {
   it("صورة البطاقة نفسها ثم صورة النعوة، باقتطاع كل منهما", () => {
     const crop = { zoom: 2, offsetXFrac: 0.1, offsetYFrac: 0 }
@@ -72,7 +116,7 @@ describe("صورة البطاقة", () => {
   })
 
   it("تتلاشى الحواف الداخلة في البطاقة وحدها", () => {
-    const fades = photoFades(photoBox({ ...ORIGIN, scale: 1 }))
+    const fades = photoFades(photoBox({ ...ORIGIN, scale: 1 }, getCardTemplate("night")), getCardTemplate("night"))
     expect(fades.right).toBe(0)
     expect(fades.top).toBe(0)
     expect(fades.left).toBeGreaterThan(0)
@@ -117,6 +161,9 @@ describe("isPhotoCard", () => {
     expect(isPhotoCard({ items: { name: { scale: "2" } } })).toBe(false)
     expect(isPhotoCard({ items: { name: null } })).toBe(false)
     expect(isPhotoCard({ items: { verse: { verseId: 5 } } })).toBe(false)
+    expect(isPhotoCard(withCardTemplate({ items: { name: { dx: 5 } } }, "navy"))).toBe(true)
+    expect(isPhotoCard({ templateId: 3 })).toBe(false)
+    expect(isPhotoCard({ layouts: { night: { name: { dx: "5" } } } })).toBe(false)
     expect(isPhotoCard({ photoCrop: {} })).toBe(false)
   })
 })

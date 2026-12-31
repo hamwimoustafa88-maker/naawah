@@ -115,22 +115,27 @@ body {
   outline-offset: 6px;
 }
 
+/* المتصفح يسحب الصورة كملف عند الضغط عليها، فيقطع سحبنا للمخطوطة. الضغط يصل إلى العنصر نفسه. */
+.photo-card-stage img {
+  pointer-events: none;
+}
+
 .photo-card-stage > [data-photo-card] [data-card-item="photo"] {
   outline-offset: -8px;
 }
 
 .photo-card-stage > [data-photo-card] [data-card-item][data-selected] {
-  outline-color: #f4d27a;
+  outline-color: var(--card-outline);
 }
 
 .photo-card-stage > [data-photo-card] [data-card-item]:focus-visible {
   outline-style: solid;
-  outline-color: #f4d27a;
+  outline-color: var(--card-outline);
 }
 
 @media (hover: hover) {
   .photo-card-stage > [data-photo-card] [data-card-item]:hover:not([data-selected]) {
-    outline-color: rgb(255 255 255 / 0.45);
+    outline-color: color-mix(in srgb, var(--card-outline) 55%, transparent);
   }
 }
 

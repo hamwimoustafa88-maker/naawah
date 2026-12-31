@@ -3,17 +3,19 @@
 // أدوات العنصر المختار في البطاقة: نصه وحجمه وعرض سطره وإظهاره، أو صورة البطاقة.
 
 import { useRef, useState } from "react"
-import { Eye, EyeOff, ImagePlus, Loader2, LocateFixed, Minus, PenLine, Plus, RotateCcw, Trash2, Type } from "lucide-react"
+import { Eye, EyeOff, ImagePlus, Loader2, LayoutTemplate, LocateFixed, Minus, PenLine, Plus, RotateCcw, Trash2, Type } from "lucide-react"
 import { PHOTO_ERRORS } from "@/components/editor/PhotoUpload"
 import { PhotoCropper } from "@/components/editor/PhotoCropper"
+import { PhotoCardCanvas } from "@/components/photo-card/PhotoCardCanvas"
 import { Button } from "@/components/ui/Button"
 import { FieldGroup, Textarea, Toggle } from "@/components/ui/Field"
 import { DEFAULT_PHOTO_CROP } from "@/lib/obituary/photoCrop"
 import type { PhotoCardItemId } from "@/lib/obituary/types"
 import {
-  CARD_LINE_WIDTH, CARD_SCALE, CARD_VERSES, CUSTOM_VERSE_ID, cardItemIds, cardItemLabel, defaultCardText, defaultLineWidth, isCardItemAbsent, isExtraId,
-  nextExtraId, resolveCardItem, resolveCardPhoto, resolveCardVerse,
+  CARD_HEIGHT_PX, CARD_LINE_WIDTH, CARD_SCALE, CARD_WIDTH_PX, CARD_VERSES, CUSTOM_VERSE_ID, cardItemIds, cardItemLabel, defaultCardText, defaultLineWidth, isCardItemAbsent, isExtraId,
+  nextExtraId, resolveCardTemplate, resolveCardItem, resolveCardPhoto, resolveCardVerse, withCardTemplate,
 } from "@/lib/photoCard/photoCard"
+import { CARD_TEMPLATES } from "@/lib/photoCard/templates"
 import { cn } from "@/lib/utils/cn"
 import { PhotoError, preparePhoto } from "@/lib/utils/preparePhoto"
 import { useEditorStore } from "@/store/editorStore"
@@ -136,9 +138,38 @@ function VersePicker({ onPicked }: { onPicked: () => void }) {
   )
 }
 
+const THUMBNAIL_WIDTH_PX = 104
+const THUMBNAIL_SCALE = THUMBNAIL_WIDTH_PX / CARD_WIDTH_PX
+
+/** الأشكال الستة ببيانات البطاقة نفسها، كل واحد بأماكنه المحفوظة. */
+function TemplatePicker() {
+  const data = useEditorStore((s) => s.data)
+  const setTemplate = useEditorStore((s) => s.setPhotoCardTemplate)
+  const currentId = resolveCardTemplate(data).id
+  return (
+    <div role="group" aria-label="شكل البطاقة" className="flex flex-wrap gap-3">
+      {CARD_TEMPLATES.map(({ id, label }) => (
+        <button key={id} type="button" aria-label={label} aria-pressed={currentId === id} onClick={() => setTemplate(id)} className="flex flex-col items-center gap-1.5" style={{ width: THUMBNAIL_WIDTH_PX }}>
+          <span
+            aria-hidden="true"
+            dir="ltr"
+            className={cn("block overflow-hidden rounded-md ring-offset-2", currentId === id ? "ring-2 ring-accent" : "ring-1 ring-black/20 hover:ring-black/50")}
+            style={{ width: THUMBNAIL_WIDTH_PX, height: CARD_HEIGHT_PX * THUMBNAIL_SCALE }}
+          >
+            <span className="pointer-events-none block origin-top-left" style={{ width: CARD_WIDTH_PX, height: CARD_HEIGHT_PX, transform: `scale(${THUMBNAIL_SCALE})` }}>
+              <PhotoCardCanvas data={{ ...data, photoCard: withCardTemplate(data.photoCard, id) }} isPreview />
+            </span>
+          </span>
+          <span className={cn("text-xs", currentId === id ? "font-bold text-accent" : "text-black/75")}>{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign }: {
   selectedId: PhotoCardItemId | null
-  onSelect: (id: PhotoCardItemId) => void
+  onSelect: (id: PhotoCardItemId | null) => void
   /** بعد تغيير المقاس أو النص قد يخرج العنصر من البطاقة. */
   onResized: (id: PhotoCardItemId) => void
   onResetDesign: () => void
@@ -156,7 +187,7 @@ export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign 
     const customText = isExtra || id === "verse" ? undefined : data.photoCard?.items?.[id]?.text
     const isDrawing = id === "verse" && resolveCardVerse(data).file !== undefined
     const canWrite = id === "verse" ? verseId === CUSTOM_VERSE_ID : id !== "photo"
-    const lineWidth = id !== "photo" ? item.width ?? defaultLineWidth(id, photo !== null && !resolveCardItem("photo", data).hidden) : 0
+    const lineWidth = id !== "photo" ? item.width ?? defaultLineWidth(id, data) : 0
     const resize = (patch: { scale?: number; width?: number }) => {
       updateItem(id, patch)
       onResized(id)
@@ -229,6 +260,18 @@ export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign 
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="عناصر البطاقة" className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-pressed={selectedId === null}
+          onClick={() => onSelect(null)}
+          className={cn(
+            "flex min-h-9 items-center gap-1.5 rounded-full border border-accent px-3 text-xs font-bold transition-colors",
+            selectedId === null ? "bg-accent text-white" : "bg-accent/10 text-accent hover:bg-accent/15"
+          )}
+        >
+          <LayoutTemplate size={14} aria-hidden="true" />
+          شكل البطاقة
+        </button>
         {cardItemIds(data).map((id) => {
           const absent = isCardItemAbsent(id, data)
           return (
@@ -263,7 +306,10 @@ export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign 
         </button>
       </div>
       {selectedId ? <div key={selectedId}>{renderControls(selectedId)}</div> : (
-        <p className="text-sm text-black/70">اسحب أي نص أو الصورة إلى المكان الذي تريده، أو اضغط على عنصر لتعديله.</p>
+        <div className="flex flex-col gap-3">
+          <TemplatePicker />
+          <p className="text-sm text-black/70">اسحب أي نص أو الصورة إلى المكان الذي تريده، أو اضغط على عنصر لتعديله.</p>
+        </div>
       )}
       {data.photoCard?.items && (
         <button type="button" onClick={onResetDesign} className="flex min-h-10 items-center gap-1.5 self-start text-xs font-medium text-black/70 underline underline-offset-4">

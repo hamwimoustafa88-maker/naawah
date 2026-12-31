@@ -35,7 +35,9 @@ test("السحب بالإصبع يحرّك النص بلا تمرير الصفح
   await expect(studio(page).getByRole("button", { name: "الاسم", exact: true })).toHaveAttribute("aria-pressed", "true")
   expect(await page.locator(".photo-card-stage").boundingBox()).toEqual(card)
 
-  await studio(page).getByRole("button", { name: /^الصورة/ }).click()
+  await dragDown("verse")
+
+  await studio(page).getByRole("button", { name: /^الصورة(?! الكاملة)/ }).click()
   await page.getByLabel("صورة البطاقة").setInputFiles("e2e/files/photo.webp")
   await expect(item(page, "photo")).toBeVisible()
   await dragDown("photo")

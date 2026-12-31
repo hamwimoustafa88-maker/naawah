@@ -291,9 +291,15 @@ export interface PhotoCardItem {
   verseId?: string
 }
 
+export type PhotoCardGeometry = Pick<PhotoCardItem, "dx" | "dy" | "scale" | "width">
+
 /** بطاقة صورة الفقيد: تصميم مستقل يُرسل مع النعوة (راجع lib/photoCard). لا يُطبع في النعوة. */
 export interface PhotoCard {
   items?: Partial<Record<PhotoCardItemId, PhotoCardItem>>
+  /** شكل البطاقة (راجع lib/photoCard/templates.ts). غائب = الأول. */
+  templateId?: string
+  /** أماكن العناصر ومقاساتها في الأشكال الأخرى، تعود حين يعود المستخدم إلى شكلها. */
+  layouts?: Record<string, Partial<Record<PhotoCardItemId, PhotoCardGeometry>>>
   /** صورة للبطاقة وحدها. غائبة = صورة الفقيد في النعوة. */
   photoDataUrl?: string
   photoCrop?: PhotoCrop

@@ -55,6 +55,83 @@ test("سحب النص والصورة يُحفظ بعد إعادة الفتح و�
   await expect.poll(async () => (await item(page, "name").boundingBox())!.x).toBeCloseTo(nameBefore.x, 0)
 })
 
+test("المخطوطة تُسحب بالفأرة رسمةً كانت أو كتابة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await openCard(page)
+  // الضغط على الرسمة نفسها: كان المتصفح يبدأ سحب ملفها فيتوقف العنصر بعد بضعة بكسلات.
+  for (const verse of ["كل نفس ذائقة الموت", "نفس مطمئنة"]) {
+    await item(page, "verse").click()
+    await studio(page).getByRole("button", { name: verse }).click()
+    await page.waitForTimeout(700)
+    const before = (await item(page, "verse").boundingBox())!
+    await dragBy(page, "verse", 60, 50)
+    const after = (await item(page, "verse").boundingBox())!
+    expect(after.x - before.x, verse).toBeCloseTo(60, -1)
+    expect(after.y - before.y, verse).toBeCloseTo(50, -1)
+  }
+})
+
+const TEMPLATES = ["الليلي الذهبي", "المحراب العاجي", "النجمة الزمردية", "الأبيض الهادئ", "الكحلي الجانبي", "الصورة الكاملة"]
+const pickTemplate = async (page: Page, name: string) => {
+  await studio(page).getByRole("button", { name: "شكل البطاقة", exact: true }).click()
+  await studio(page).getByRole("button", { name, exact: true }).click()
+  await expect(studio(page).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true")
+}
+
+test("الأشكال الستة: النصوص داخل البطاقة بلا تداخل، بصورة وبلا صورة", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await openCard(page)
+  for (const withPhoto of [false, true]) {
+    if (withPhoto) {
+      await studio(page).getByRole("button", { name: /^الصورة(?! الكاملة)/ }).click()
+      await page.getByLabel("صورة البطاقة").setInputFiles("e2e/files/photo.webp")
+      await expect(item(page, "photo")).toBeVisible()
+    }
+    for (const name of TEMPLATES) {
+      await pickTemplate(page, name)
+      const problems = await page.locator(".photo-card-stage").evaluate((stage) => {
+        const card = stage.getBoundingClientRect()
+        const boxes = [...stage.querySelectorAll("[data-card-item]")].map((el) => ({ id: el.getAttribute("data-card-item"), box: el.getBoundingClientRect() })).filter(({ id }) => id !== "photo")
+        const outside = boxes.filter(({ box }) => box.left < card.left || box.right > card.right || box.top < card.top || box.bottom > card.bottom).map(({ id }) => `${id} خارج البطاقة`)
+        const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1).map((b) => `${a.id} فوق ${b.id}`))
+        return [...outside, ...overlaps]
+      })
+      expect(problems, `${name} ${withPhoto ? "بصورة" : "بلا صورة"}`).toEqual([])
+    }
+  }
+})
+
+test("تبديل الشكل يُبقي النصوص، ويحفظ لكل شكل أماكنه", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await openCard(page)
+  await item(page, "name").click()
+  await studio(page).getByRole("textbox").fill("أبو سالم")
+  await page.waitForTimeout(700)
+  await dragBy(page, "name", 70, 60)
+  const moved = (await item(page, "name").boundingBox())!
+
+  await page.waitForTimeout(700)
+  await pickTemplate(page, "الأبيض الهادئ")
+  await expect(item(page, "name")).toHaveText("أبو سالم")
+  const card = (await page.locator(".photo-card-stage").boundingBox())!
+  const centered = (await item(page, "name").boundingBox())!
+  expect(centered.x + centered.width / 2).toBeCloseTo(card.x + card.width / 2, -1)
+
+  await page.waitForTimeout(1500)
+  await openEditor(page)
+  await openCard(page)
+  await studio(page).getByRole("button", { name: "شكل البطاقة", exact: true }).click()
+  await expect(studio(page).getByRole("button", { name: "الأبيض الهادئ", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await pickTemplate(page, "الليلي الذهبي")
+  await expect(item(page, "name")).toHaveText("أبو سالم")
+  expect((await item(page, "name").boundingBox())!.x).toBeCloseTo(moved.x, 0)
+
+  await page.waitForTimeout(700)
+  await pickTemplate(page, "المحراب العاجي")
+  await studio(page).getByRole("button", { name: "تراجع" }).click()
+  await expect(studio(page).getByRole("button", { name: "الليلي الذهبي", exact: true })).toHaveAttribute("aria-pressed", "true")
+})
+
 test("النص يبقى داخل البطاقة عند السحب خارجها، والأسهم تحرّكه", async ({ page }) => {
   await openSavedObituary(page, DENSE_OBITUARY)
   await openCard(page)
@@ -115,6 +192,8 @@ test("تحميل البطاقة صورة ٤:٥ بلا إطار التحديد، 
     expect(bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff")
     return bytes
   }
+  // شكل فاتح: الخلفية التي يرسمها التصدير تتبع الشكل.
+  await pickTemplate(page, "المحراب العاجي")
   await page.mouse.move(0, 0)
   const plain = await download()
   await item(page, "name").click()
@@ -132,9 +211,9 @@ test("تحميل البطاقة صورة ٤:٥ بلا إطار التحديد، 
     }))
     let different = 0
     for (let i = 0; i < pixels[0].data.length; i += 4) if (Math.abs(pixels[0].data[i] - pixels[1].data[i]) > 40) different++
-    return { width: pixels[0].width, height: pixels[0].height, different }
+    return { width: pixels[0].width, height: pixels[0].height, different, corner: [...pixels[0].data.slice(0, 3)].every((channel) => channel > 215) }
   }, [plain.toString("base64"), selected.toString("base64")])
-  expect(result).toEqual({ width: 2160, height: 2700, different: 0 })
+  expect(result).toEqual({ width: 2160, height: 2700, different: 0, corner: true })
   await page.waitForTimeout(500)
   expect(calls).toEqual({ archive: 0, stats: 0 })
 })

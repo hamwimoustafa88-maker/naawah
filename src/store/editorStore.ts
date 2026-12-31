@@ -5,6 +5,8 @@ import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, crea
 import { customTextDefault, withCustomTextBases } from "@/lib/obituary/customTexts"
 import type { BulkNameEntry } from "@/lib/obituary/bulkNames"
 import type { FitStatus } from "@/lib/obituary/exportChecks"
+import { withCardTemplate } from "@/lib/photoCard/photoCard"
+import type { CardTemplateId } from "@/lib/photoCard/templates"
 import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, PhotoCard, PhotoCardItem, PhotoCardItemId, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
 
 interface EditorState {
@@ -85,6 +87,7 @@ interface EditorState {
   updatePhotoCard: (patch: Partial<PhotoCard>) => void
   updatePhotoCardItem: (id: PhotoCardItemId, patch: Partial<PhotoCardItem>) => void
   removePhotoCardItem: (id: PhotoCardItemId) => void
+  setPhotoCardTemplate: (templateId: CardTemplateId) => void
 
   /** يُعيد id الفئة المُنشأة — يُستهلَك في mobile/MobileEditorView.tsx للتنقّل
    * التلقائي إلى شاشة الفئة الجديدة فور إضافتها (راجع AddRelativeCategoryField). */
@@ -271,6 +274,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       const items = s.data.photoCard?.items
       return { data: { ...s.data, photoCard: { ...s.data.photoCard, items: { ...items, [id]: { ...items?.[id], ...patch } } } } }
     }),
+  setPhotoCardTemplate: (templateId) => set((s) => ({ data: { ...s.data, photoCard: withCardTemplate(s.data.photoCard, templateId) } })),
   removePhotoCardItem: (id) =>
     set((s) => {
       const items = { ...s.data.photoCard?.items }

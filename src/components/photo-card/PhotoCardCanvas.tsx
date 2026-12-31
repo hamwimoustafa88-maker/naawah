@@ -8,95 +8,63 @@ import { Calligraphy } from "@/components/canvas/Calligraphy"
 import { photoCropTransform } from "@/lib/obituary/photoCrop"
 import type { ObituaryData, PhotoCardExtraId, PhotoCardItemId, PhotoCardTextId } from "@/lib/obituary/types"
 import {
-  BOTTOM_TEXT_IDS, CARD_BACKGROUND, CARD_HEIGHT_PX, CARD_WIDTH_PX, SIDE_TEXT_IDS,
-  cardExtraIds, cardItemLabel, defaultLineWidth, extraTop, isCardItemAbsent, isExtraId, photoBox, photoFades, resolveCardItem, resolveCardPhoto,
-  resolveCardVerse,
+  BOTTOM_TEXT_IDS, CARD_HEIGHT_PX, CARD_WIDTH_PX, SIDE_TEXT_IDS,
+  cardExtraIds, cardItemLabel, defaultLineWidth, extraHome, isCardItemAbsent, isExtraId, photoBox, photoFades, resolveCardItem, resolveCardPhoto,
+  resolveCardTemplate, resolveCardVerse, verseWidth,
 } from "@/lib/photoCard/photoCard"
+import type { Box, CardTemplate } from "@/lib/photoCard/templates"
+import { CardFrame, FRAME_BEHIND_PHOTO, Ornament, PhotoSurround, photoRadius } from "./cardFrames"
 
-const GOLD = "#d9b365"
-const IVORY = "#f3eee3"
-const PADDING_PX = { x: 64, y: 92 }
 const COLUMNS_GAP_PX = 36
-const VERSE_WIDTH_PX = 430
+const SIDE_PADDING_PX = 64
+/** بلا صورة تأخذ النصوص البطاقة كلها. */
+const FULL_TEXT_AREA = { top: 92, bottom: 92 }
 const MIN_FIT = 0.55
 const FIT_ITERATIONS = 8
+const ORNAMENT_WIDTH_PX = 260
 
 type TextStyle = CSSProperties & { sizePx: number }
-const EXTRA_STYLE: TextStyle = { sizePx: 36, lineHeight: 1.5, color: IVORY, fontFamily: "var(--font-tajawal)", fontWeight: 500 }
-const TEXT_STYLES: Record<PhotoCardTextId, TextStyle> = {
-  verse: { sizePx: 50, lineHeight: 1.6, color: "#ffffff", fontFamily: "var(--font-amiri)" },
-  intro: { sizePx: 33, lineHeight: 1.65, color: IVORY, fontFamily: "var(--font-tajawal)" },
-  title: { sizePx: 38, lineHeight: 1.4, color: IVORY, fontFamily: "var(--font-tajawal)", fontWeight: 700 },
-  name: { sizePx: 78, lineHeight: 1.35, color: GOLD, fontFamily: "var(--font-cairo)", fontWeight: 700 },
-  about: { sizePx: 34, lineHeight: 1.5, color: IVORY, fontFamily: "var(--font-tajawal)", fontWeight: 500 },
-  death: { sizePx: 30, lineHeight: 1.6, color: GOLD, fontFamily: "var(--font-tajawal)", fontWeight: 500 },
-  funeral: { sizePx: 30, lineHeight: 1.6, color: IVORY, fontFamily: "var(--font-tajawal)" },
-  dua: { sizePx: 35, lineHeight: 1.7, color: IVORY, fontFamily: "var(--font-tajawal)" },
+function textStyle(id: PhotoCardTextId | PhotoCardExtraId, { colors, nameFont, bodyFont, nameSizePx }: CardTemplate): TextStyle {
+  const body = { color: colors.text, fontFamily: bodyFont }
+  if (isExtraId(id)) return { sizePx: 36, lineHeight: 1.5, fontWeight: 500, ...body }
+  switch (id) {
+    case "verse": return { sizePx: 50, lineHeight: 1.6, color: colors.name, fontFamily: "var(--font-amiri)" }
+    case "intro": return { sizePx: 33, lineHeight: 1.65, ...body }
+    case "title": return { sizePx: 38, lineHeight: 1.4, fontWeight: 700, ...body }
+    case "name": return { sizePx: nameSizePx, lineHeight: 1.35, fontWeight: 700, color: colors.name, fontFamily: nameFont }
+    case "about": return { sizePx: 34, lineHeight: 1.5, fontWeight: 500, ...body }
+    case "death": return { sizePx: 30, lineHeight: 1.6, fontWeight: 500, ...body, color: colors.accent }
+    case "funeral": return { sizePx: 30, lineHeight: 1.6, ...body }
+    case "dua": return { sizePx: 35, lineHeight: 1.7, ...body }
+  }
 }
 
 /** كل مقاس يتبع --card-fit، فيصغر النص كله معاً حين لا تتّسع له البطاقة. */
 const fitted = (px: number) => `calc(${px}px * var(--card-fit, 1))`
 
 /** تدرّج بمنحنى ناعم من طرفيه: التدرّج الخطي يترك خطاً ظاهراً على الوجه حيث ينتهي. */
-const FADE_STOPS = Array.from({ length: 11 }, (_, i) => {
-  const t = i / 10
-  return `rgb(12 12 13 / ${(1 - t * t * (3 - 2 * t)).toFixed(3)}) ${(2 + t * 98).toFixed(1)}%`
-}).join(", ")
-const fadeStops = (direction: string) => `linear-gradient(to ${direction}, ${FADE_STOPS})`
+function fadeStops(direction: string, color: string): string {
+  const stops = Array.from({ length: 11 }, (_, i) => {
+    const t = i / 10
+    const alpha = Math.round((1 - t * t * (3 - 2 * t)) * 255).toString(16).padStart(2, "0")
+    return `${color}${alpha} ${(2 + t * 98).toFixed(1)}%`
+  })
+  return `linear-gradient(to ${direction}, ${stops.join(", ")})`
+}
+
+/** تعتيم متدرّج فوق صورة كاملة: داكن خلف النصوص ثم يختفي تحت الوجه. */
+const shadeStops = (color: string) => `linear-gradient(to top, ${color} 0%, ${color}f2 38%, ${color}b3 62%, ${color}4d 82%, ${color}00 100%)`
 
 /** التلاشي طبقات بلون الخلفية لا mask-image: قناع CSS داخل SVG الملتقط لا يُرسم في كل المتصفحات. */
-function Fades({ box }: { box: ReturnType<typeof photoBox> }) {
-  const fades = photoFades(box)
+function Fades({ box, template }: { box: Box; template: CardTemplate }) {
+  const fades = photoFades(box, template)
   const layers: CSSProperties[] = [
-    { insetBlock: -4, left: -4, width: `${fades.left * 100}%`, background: fadeStops("right") },
-    { insetBlock: -4, right: -4, width: `${fades.right * 100}%`, background: fadeStops("left") },
-    { insetInline: -4, top: -4, height: `${fades.top * 100}%`, background: fadeStops("bottom") },
-    { insetInline: -4, bottom: -4, height: `${fades.bottom * 100}%`, background: fadeStops("top") },
+    { insetBlock: -4, left: -4, width: `${fades.left * 100}%`, background: fadeStops("right", template.background) },
+    { insetBlock: -4, right: -4, width: `${fades.right * 100}%`, background: fadeStops("left", template.background) },
+    { insetInline: -4, top: -4, height: `${fades.top * 100}%`, background: fadeStops("bottom", template.background) },
+    { insetInline: -4, bottom: -4, height: `${fades.bottom * 100}%`, background: fadeStops("top", template.background) },
   ]
   return layers.map((style, i) => <div key={i} style={{ position: "absolute", pointerEvents: "none", ...style }} />)
-}
-
-function Ornament() {
-  return (
-    <svg viewBox="0 0 260 16" style={{ display: "block", width: fitted(260), marginInline: "auto" }} aria-hidden>
-      <g fill={GOLD} stroke={GOLD}>
-        <path d="M4,8 H104 M156,8 H256" strokeWidth={1.25} fill="none" />
-        <rect x="125" y="3" width="10" height="10" transform="rotate(45 130 8)" stroke="none" />
-        <rect x="112" y="5.5" width="5" height="5" transform="rotate(45 114.5 8)" stroke="none" />
-        <rect x="143" y="5.5" width="5" height="5" transform="rotate(45 145.5 8)" stroke="none" />
-      </g>
-    </svg>
-  )
-}
-
-/** خطان ذهبيان بزوايا مقعّرة تتوسّط كلاً منها نجمة ثمانية. */
-function CardFrame() {
-  const outline = (inset: number, radius: number) => {
-    // القوس حول زاوية الإطار الخارجي نفسها في الخطين، فيبقيان متوازيين.
-    const reach = Math.sqrt(radius ** 2 - (inset - 30) ** 2) + 30
-    const [right, bottom] = [CARD_WIDTH_PX, CARD_HEIGHT_PX]
-    const arc = `A${radius},${radius} 0 0 0`
-    return `M${reach},${inset} H${right - reach} ${arc} ${right - inset},${reach} V${bottom - reach} ${arc} ${right - reach},${bottom - inset} H${reach} ${arc} ${inset},${bottom - reach} V${reach} ${arc} ${reach},${inset}Z`
-  }
-  const star = Array.from({ length: 16 }, (_, i) => {
-    const radius = i % 2 === 0 ? 17 : 10.5
-    return `${(radius * Math.sin((Math.PI / 8) * i)).toFixed(2)},${(-radius * Math.cos((Math.PI / 8) * i)).toFixed(2)}`
-  }).join(" ")
-  return (
-    <svg
-      viewBox={`0 0 ${CARD_WIDTH_PX} ${CARD_HEIGHT_PX}`}
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-      aria-hidden
-    >
-      <g fill="none" stroke={GOLD}>
-        <path d={outline(30, 58)} strokeWidth={2} />
-        <path d={outline(40, 70)} strokeWidth={0.9} opacity={0.75} />
-      </g>
-      {[[46, 46], [CARD_WIDTH_PX - 46, 46], [46, CARD_HEIGHT_PX - 46], [CARD_WIDTH_PX - 46, CARD_HEIGHT_PX - 46]].map(([x, y]) => (
-        <polygon key={`${x}-${y}`} points={star} transform={`translate(${x} ${y})`} fill={GOLD} />
-      ))}
-    </svg>
-  )
 }
 
 /** يصغّر النصوص حتى يتّسع لها ارتفاع البطاقة، ولا يكبّرها فوق مقاس التصميم. */
@@ -138,21 +106,24 @@ export interface CardDrag {
   dy: number
 }
 
-export function PhotoCardCanvas({ data, drag, selectedId, ref }: {
+export function PhotoCardCanvas({ data, drag = null, selectedId = null, isPreview, ref }: {
   data: ObituaryData
   /** إزاحة العنصر المسحوب الآن، قبل حفظها عند الإفلات. */
-  drag: CardDrag | null
-  selectedId: PhotoCardItemId | null
-  ref: Ref<HTMLDivElement>
+  drag?: CardDrag | null
+  selectedId?: PhotoCardItemId | null
+  /** نموذج مصغّر في قائمة الأشكال: للعرض فقط بلا عناصر قابلة للاختيار. */
+  isPreview?: boolean
+  ref?: Ref<HTMLDivElement>
 }) {
+  const template = resolveCardTemplate(data)
   const photo = resolveCardPhoto(data)
   const photoItem = { ...resolveCardItem("photo", data), ...(drag?.id === "photo" && drag) }
   const hasPhoto = photo !== null && !photoItem.hidden
   const texts = [...SIDE_TEXT_IDS, ...BOTTOM_TEXT_IDS].map((id) => ({ id, ...resolveCardItem(id, data) }))
   const verse = resolveCardVerse(data)
-  const columnRef = useCardFit(JSON.stringify([hasPhoto, verse.id, verse.text, texts.map(({ text, scale, width, hidden }) => [text, scale, width, hidden])]))
+  const columnRef = useCardFit(JSON.stringify([template.id, hasPhoto, verse.id, verse.text, texts.map(({ text, scale, width, hidden }) => [text, scale, width, hidden])]))
 
-  const itemProps = (id: PhotoCardItemId) => ({
+  const itemProps = (id: PhotoCardItemId) => isPreview ? {} : ({
     "data-card-item": id,
     "data-selected": selectedId === id || undefined,
     tabIndex: 0,
@@ -161,40 +132,48 @@ export function PhotoCardCanvas({ data, drag, selectedId, ref }: {
     "aria-pressed": selectedId === id,
   })
 
+  /** المخطوطة في شريط فوق الصورة، لا أول عمود النصوص. */
+  const verseBand = hasPhoto ? template.verseBand : undefined
+  const isRightAligned = hasPhoto && template.main.align === "right"
   const renderText = (id: PhotoCardTextId | PhotoCardExtraId): ReactNode => {
     if (isCardItemAbsent(id, data)) return null
     const item = resolveCardItem(id, data)
     const { dx, dy } = drag?.id === id ? drag : item
     const frame: CSSProperties = {
       width: "max-content",
-      maxWidth: item.width ?? defaultLineWidth(id, hasPhoto),
+      maxWidth: item.width ?? defaultLineWidth(id, data),
       transform: `translate(${dx}px, ${dy}px)`,
       pointerEvents: "auto",
-      textAlign: "center",
+      textAlign: isRightAligned && SIDE_TEXT_IDS.includes(id as PhotoCardTextId) ? "right" : "center",
     }
+    const ornament = <Ornament template={template} width={fitted(ORNAMENT_WIDTH_PX)} />
     if (id === "verse" && verse.file) {
-      const widthPx = (verse.wide ? defaultLineWidth("verse", hasPhoto) : VERSE_WIDTH_PX) * item.scale
+      const widthPx = verseWidth(verse, data) * item.scale
       return (
         <div key={id} {...itemProps(id)} style={{ ...frame, maxWidth: undefined }}>
-          <div style={{ width: fitted(widthPx), marginInline: "auto", marginBottom: fitted(16) }}>
-            <Calligraphy id={verse.id} handmadeFile={verse.file} widthPx={widthPx} fontFamily="var(--font-amiri)" invert />
+          <div style={{ width: fitted(widthPx), marginInline: "auto", marginBottom: verseBand ? 0 : fitted(16) }}>
+            <Calligraphy id={verse.id} handmadeFile={verse.file} widthPx={widthPx} fontFamily="var(--font-amiri)" invert={template.invertVerse} />
           </div>
-          <Ornament />
+          {!verseBand && ornament}
         </div>
       )
     }
-    const { sizePx, ...style } = isExtraId(id) ? EXTRA_STYLE : TEXT_STYLES[id]
+    const { sizePx, ...style } = textStyle(id, template)
     return (
       <div key={id} {...itemProps(id)} style={{ ...frame, ...style, fontSize: fitted(sizePx * item.scale), textWrap: "balance", overflowWrap: "anywhere" }}>
-        {id === "dua" && <div style={{ marginBottom: fitted(18) }}><Ornament /></div>}
+        {id === "dua" && template.ornament !== "none" && <div style={{ marginBottom: fitted(18) }}>{ornament}</div>}
         {/* سطر لكل فقرة لا white-space: التصدير يثبّت الأسطر بـnowrap الذي يلغي فواصل المستخدم. */}
         {(id === "verse" ? verse.text : item.text).split("\n").map((line, i) => <div key={i}>{line.trim() || <br />}</div>)}
-        {id === "verse" && <div style={{ marginTop: fitted(10) }}><Ornament /></div>}
+        {id === "verse" && !verseBand && <div style={{ marginTop: fitted(10) }}>{ornament}</div>}
       </div>
     )
   }
 
-  const box = photoBox(photoItem)
+  const box = photoBox(photoItem, template)
+  const radius = photoRadius(template, box)
+  const textArea = hasPhoto ? template.textArea : FULL_TEXT_AREA
+  const { side, widthPx: mainWidthPx, fromTop } = template.main
+  const frameBehind = FRAME_BEHIND_PHOTO.includes(template.id)
   const columnStyle: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }
 
   return (
@@ -202,12 +181,13 @@ export function PhotoCardCanvas({ data, drag, selectedId, ref }: {
       ref={ref}
       data-photo-card
       dir="rtl"
-      style={{ position: "relative", width: CARD_WIDTH_PX, height: CARD_HEIGHT_PX, overflow: "hidden", background: CARD_BACKGROUND, userSelect: "none", WebkitUserSelect: "none", touchAction: "none" }}
+      style={{ position: "relative", width: CARD_WIDTH_PX, height: CARD_HEIGHT_PX, overflow: "hidden", background: template.background, userSelect: "none", WebkitUserSelect: "none", touchAction: "none", "--card-outline": template.outline } as CSSProperties}
     >
+      {frameBehind && <CardFrame template={template} hasPhoto={hasPhoto} />}
       {hasPhoto && (
         <div {...itemProps("photo")} style={{ position: "absolute", ...box }}>
           {/* القص على الصورة وحدها: التلاشي يتجاوز حافتها ببكسلات فلا يبقى خط رفيع عندها. */}
-          <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+          <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: radius }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- صورة المستخدم من متصفحه */}
             <img
               src={photo.url}
@@ -219,28 +199,46 @@ export function PhotoCardCanvas({ data, drag, selectedId, ref }: {
               }}
             />
           </div>
-          <Fades box={box} />
+          {template.photoShape === "fade" ? <Fades box={box} template={template} /> : <PhotoSurround template={template} box={box} />}
         </div>
       )}
-      <CardFrame />
+      {hasPhoto && template.shadeHeightPx && (
+        <div style={{ position: "absolute", insetInline: 0, bottom: -1, height: template.shadeHeightPx, background: shadeStops(template.background), pointerEvents: "none" }} />
+      )}
+      {!frameBehind && <CardFrame template={template} hasPhoto={hasPhoto} />}
+      {verseBand && (
+        <div style={{ position: "absolute", insetInline: 0, top: verseBand.top, height: verseBand.height, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+          {renderText("verse")}
+        </div>
+      )}
       <div
         ref={columnRef}
         style={{
-          position: "absolute", insetInline: PADDING_PX.x, insetBlock: PADDING_PX.y,
+          position: "absolute", insetInline: SIDE_PADDING_PX, ...textArea,
           display: "flex", flexDirection: "column", justifyContent: "space-between", pointerEvents: "none",
         }}
       >
-        <div style={{ ...columnStyle, marginBlock: "auto", gap: fitted(26), ...(hasPhoto && { alignSelf: "flex-end", width: defaultLineWidth("name", true) }) }}>
-          {SIDE_TEXT_IDS.map(renderText)}
+        <div
+          style={{
+            ...columnStyle, gap: fitted(template.verseBand ? 16 : 26), marginBlock: hasPhoto && fromTop ? "0 auto" : "auto",
+            // الاتجاه من اليمين: البداية يمين البطاقة والنهاية يسارها.
+            ...(hasPhoto && side !== "center" && { alignSelf: side === "left" ? "flex-end" : "flex-start", width: mainWidthPx }),
+            ...(isRightAligned && { alignItems: "flex-start" }),
+          }}
+        >
+          {SIDE_TEXT_IDS.filter((id) => !(verseBand && id === "verse")).map(renderText)}
         </div>
         <div style={{ ...columnStyle, gap: fitted(20) }}>{BOTTOM_TEXT_IDS.map(renderText)}</div>
       </div>
       {/* النصوص الحرّة فوق العمودين لا فيهما: إضافة نص لا تزيح ما رتّبه المستخدم. */}
-      {cardExtraIds(data).map((id) => (
-        <div key={id} style={{ position: "absolute", insetInline: 0, top: extraTop(id), display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-          {renderText(id)}
-        </div>
-      ))}
+      {cardExtraIds(data).map((id) => {
+        const { centerX, top } = extraHome(id, data)
+        return (
+          <div key={id} style={{ position: "absolute", left: centerX - CARD_WIDTH_PX / 2, width: CARD_WIDTH_PX, top, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+            {renderText(id)}
+          </div>
+        )
+      })}
     </div>
   )
 }

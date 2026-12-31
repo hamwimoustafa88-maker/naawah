@@ -1,4 +1,4 @@
-// بطاقة صورة الفقيد: تصميم واحد بصورة كبيرة ومعلومات بسيطة، يُرسل مع النعوة أو بدلاً منها.
+// بطاقة صورة الفقيد: صورة كبيرة ومعلومات بسيطة، بأشكال templates.ts، تُرسل مع النعوة أو بدلاً منها.
 //
 // كل نص يُشتق من بيانات النعوة نفسها ما لم يكتب المستخدم غيره في البطاقة. والأماكن إزاحات عن
 // التصميم الأصلي لا إحداثيات ثابتة: الاسم الطويل يأخذ سطرين فينزل ما تحته بلا تداخل.
@@ -6,12 +6,14 @@
 import { identityParts, marhoomWord, mourningLine, funeralSentence, photoCardDua } from "@/lib/obituary/render"
 import { QURAN_VERSES } from "@/lib/obituary/defaults"
 import { DEFAULT_PHOTO_CROP } from "@/lib/obituary/photoCrop"
-import type { ObituaryData, PhotoCard, PhotoCardExtraId, PhotoCardItem, PhotoCardItemId, PhotoCardTextId, PhotoCrop } from "@/lib/obituary/types"
+import type { ObituaryData, PhotoCard, PhotoCardExtraId, PhotoCardGeometry, PhotoCardItem, PhotoCardItemId, PhotoCardTextId, PhotoCrop } from "@/lib/obituary/types"
+import { getCardTemplate, type Box, type CardTemplate, type CardTemplateId } from "./templates"
+
+export type { Box }
 
 /** ٤:٥، أطول نسبة تعرضها واتساب وفيسبوك وإنستغرام بلا قص. */
 export const CARD_WIDTH_PX = 1080
 export const CARD_HEIGHT_PX = 1350
-export const CARD_BACKGROUND = "#0c0c0d"
 
 export const SIDE_TEXT_IDS: PhotoCardTextId[] = ["verse", "intro", "title", "name", "about"]
 export const BOTTOM_TEXT_IDS: PhotoCardTextId[] = ["death", "funeral", "dua"]
@@ -52,8 +54,11 @@ export function cardItemLabel(id: PhotoCardItemId, data: ObituaryData): string {
   return text.length > EXTRA_LABEL_CHARS ? `${text.slice(0, EXTRA_LABEL_CHARS).trim()}…` : text
 }
 
-/** المكان الأول للنص الحرّ: وسط الفراغ بين الاسم والدعاء، وكل نص جديد تحت سابقه. */
-export const extraTop = (id: PhotoCardExtraId) => 955 + ((extraNumber(id) - 1) % 3) * 54
+/** المكان الأول للنص الحرّ في فراغ الشكل، وكل نص جديد تحت سابقه. وبلا صورة: بين الاسم والدعاء. */
+export function extraHome(id: PhotoCardExtraId, data: ObituaryData): CardTemplate["extra"] {
+  const home = hasCardPhoto(data) ? resolveCardTemplate(data).extra : { centerX: CARD_WIDTH_PX / 2, top: 955, widthPx: BOTTOM_LINE_WIDTH_PX }
+  return { ...home, top: home.top + ((extraNumber(id) - 1) % 3) * 54 }
+}
 
 export const CUSTOM_VERSE_ID = "custom"
 const DEFAULT_VERSE_ID = "inna-lillah"
@@ -66,6 +71,17 @@ export interface CardVerse {
   text: string
   /** رسمة أفقية طويلة تحتاج عرض العمود كله كي تُقرأ. */
   wide?: boolean
+}
+
+/** عرض كل رسمة إلى ارتفاعها، من viewBox ملفها: تُحسب به مساحتها قبل تحميلها. */
+export const VERSE_RATIOS: Record<string, number> = { "1": 4.23, "2": 1.92, "3": 7.58, "5": 3.35, "6": 2.27, basmala: 5.88 }
+
+const VERSE_WIDTH_PX = 430
+/** عرض الرسمة: في شريطها فوق الصورة لا تتجاوز ارتفاعه، وفي العمود لا تتجاوز عرضه. */
+export function verseWidth(verse: CardVerse, data: ObituaryData): number {
+  const base = verse.wide ? defaultLineWidth("verse", data) : Math.min(VERSE_WIDTH_PX, defaultLineWidth("verse", data))
+  const band = hasCardPhoto(data) && resolveCardTemplate(data).verseBand
+  return band ? Math.min(base, band.height * (VERSE_RATIOS[verse.file ?? ""] ?? 1)) : base
 }
 
 export const CARD_VERSES: CardVerse[] = [
@@ -97,13 +113,20 @@ export function isCardItemAbsent(id: PhotoCardItemId, data: ObituaryData): boole
 export const CARD_SCALE = { min: 0.5, max: 2, step: 0.1 }
 export const CARD_LINE_WIDTH = { min: 240, max: 1000, step: 60 }
 
-const SIDE_LINE_WIDTH_PX = 480
 /** بلا صورة تتوسّط النصوص البطاقة كلها. */
 const CENTERED_LINE_WIDTH_PX = 820
 const BOTTOM_LINE_WIDTH_PX = 880
 
-export const defaultLineWidth = (id: PhotoCardTextId | PhotoCardExtraId, hasPhoto: boolean) =>
-  isExtraId(id) || BOTTOM_TEXT_IDS.includes(id) ? BOTTOM_LINE_WIDTH_PX : hasPhoto ? SIDE_LINE_WIDTH_PX : CENTERED_LINE_WIDTH_PX
+export const resolveCardTemplate = (data: ObituaryData): CardTemplate => getCardTemplate(data.photoCard?.templateId)
+
+/** الصورة ظاهرة في البطاقة، فتتوزّع النصوص حولها. */
+export const hasCardPhoto = (data: ObituaryData): boolean => resolveCardPhoto(data) !== null && !resolveCardItem("photo", data).hidden
+
+export function defaultLineWidth(id: PhotoCardTextId | PhotoCardExtraId, data: ObituaryData): number {
+  if (isExtraId(id)) return extraHome(id, data).widthPx
+  if (BOTTOM_TEXT_IDS.includes(id)) return resolveCardTemplate(data).bottomWidthPx ?? BOTTOM_LINE_WIDTH_PX
+  return hasCardPhoto(data) ? resolveCardTemplate(data).main.widthPx : CENTERED_LINE_WIDTH_PX
+}
 
 /** النص المشتق من بيانات النعوة. المخطوطة لها resolveCardVerse، والنص الحرّ يبدأ فارغاً. */
 export function defaultCardText(id: PhotoCardItemId, data: ObituaryData): string {
@@ -141,7 +164,8 @@ export interface ResolvedCardItem {
 
 /** سطر الوفاة يتبع خيار النعوة، وجملة الصلاة طويلة على بطاقة بسيطة فتُضاف بطلب المستخدم. */
 function hiddenByDefault(id: PhotoCardItemId, data: ObituaryData): boolean {
-  return id === "funeral" || (id === "death" && !data.deceased.showDeathInfo)
+  if (id === "photo" || isExtraId(id)) return false
+  return id === "funeral" || (id === "death" && !data.deceased.showDeathInfo) || (resolveCardTemplate(data).hiddenByDefault?.includes(id) ?? false)
 }
 
 export function resolveCardItem(id: PhotoCardItemId, data: ObituaryData): ResolvedCardItem {
@@ -163,39 +187,56 @@ export function resolveCardPhoto(data: ObituaryData): { url: string; crop: Photo
   return photoDataUrl ? { url: photoDataUrl, crop: card?.photoCrop ?? photoCrop ?? DEFAULT_PHOTO_CROP } : null
 }
 
-export interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
+const GEOMETRY_KEYS = ["dx", "dy", "scale", "width"] as const
 
-/** نسبة إطار الصورة في النعوة نفسها (٢٦٥×٣٧٨)، فاقتطاعها يصلح هنا كما هو. */
-const PHOTO_BASE: Box = { left: 450, top: 0, width: 630, height: 899 }
-
-export function photoBox({ dx, dy, scale }: Pick<ResolvedCardItem, "dx" | "dy" | "scale">): Box {
-  const width = PHOTO_BASE.width * scale
-  const height = PHOTO_BASE.height * scale
-  return {
-    left: PHOTO_BASE.left + (PHOTO_BASE.width - width) / 2 + dx,
-    top: PHOTO_BASE.top + (PHOTO_BASE.height - height) / 2 + dy,
-    width,
-    height,
+/**
+ * يبدّل شكل البطاقة: النصوص وما أُخفي منها تبقى، والأماكن والمقاسات خاصة بكل شكل، فتُحفظ للشكل
+ * الحالي وتعود حين يعود المستخدم إليه.
+ */
+export function withCardTemplate(card: PhotoCard | undefined, templateId: CardTemplateId): PhotoCard {
+  const currentId = getCardTemplate(card?.templateId).id
+  if (currentId === templateId) return card ?? {}
+  const layout: NonNullable<PhotoCard["layouts"]>[string] = {}
+  const items: NonNullable<PhotoCard["items"]> = {}
+  for (const [key, item] of Object.entries(card?.items ?? {})) {
+    if (!item) continue
+    const id = key as PhotoCardItemId
+    const content: PhotoCardItem = { ...item }
+    const geometry: PhotoCardGeometry = {}
+    for (const name of GEOMETRY_KEYS) {
+      if (item[name] !== undefined) geometry[name] = item[name]
+      delete content[name]
+    }
+    if (Object.keys(geometry).length > 0) layout[id] = geometry
+    if (Object.keys(content).length > 0 || isExtraId(id)) items[id] = content
   }
+  for (const [key, geometry] of Object.entries(card?.layouts?.[templateId] ?? {})) {
+    const id = key as PhotoCardItemId
+    // نص حرّ حُذف في شكل آخر لا يعود.
+    if (!isExtraId(id) || items[id]) items[id] = { ...items[id], ...geometry }
+  }
+  const layouts = { ...card?.layouts, [currentId]: layout }
+  delete layouts[templateId]
+  return { ...card, templateId, layouts, items: Object.keys(items).length > 0 ? items : undefined }
 }
 
-const MAX_FADE = 0.36
+export function photoBox({ dx, dy, scale }: Pick<ResolvedCardItem, "dx" | "dy" | "scale">, { photo }: CardTemplate): Box {
+  const width = photo.width * scale
+  const height = photo.height * scale
+  return { left: photo.left + (photo.width - width) / 2 + dx, top: photo.top + (photo.height - height) / 2 + dy, width, height }
+}
+
 /** المسافة بين حافة الصورة وحافة البطاقة التي يكتمل عندها التلاشي. */
 const FULL_FADE_INSET_PX = 60
 
 /** تلاشي كل حافة كنسبة من الصورة: الحافة الملاصقة لحافة البطاقة أو خارجها لا تتلاشى. */
-export function photoFades(box: Box): { left: number; right: number; top: number; bottom: number } {
-  const fade = (inset: number) => Math.min(Math.max(inset / FULL_FADE_INSET_PX, 0), 1) * MAX_FADE
+export function photoFades(box: Box, { fade: max }: CardTemplate): { left: number; right: number; top: number; bottom: number } {
+  const fade = (inset: number, most: number) => Math.min(Math.max(inset / FULL_FADE_INSET_PX, 0), 1) * most
   return {
-    left: fade(box.left),
-    right: fade(CARD_WIDTH_PX - box.left - box.width),
-    top: fade(box.top),
-    bottom: fade(CARD_HEIGHT_PX - box.top - box.height),
+    left: fade(box.left, max.x),
+    right: fade(CARD_WIDTH_PX - box.left - box.width, max.x),
+    top: fade(box.top, max.y),
+    bottom: fade(CARD_HEIGHT_PX - box.top - box.height, max.y),
   }
 }
 
@@ -239,13 +280,14 @@ const isOptional = (value: unknown, type: "string" | "boolean" | "number") =>
 /** بطاقة من ملف أو رابط قد تكون تالفة، أو تحمل صورة برابط خارجي تكشف من يفتحها. */
 export function isPhotoCard(value: unknown): value is PhotoCard {
   if (!isObject(value)) return false
-  const { items, photoDataUrl, photoCrop, colorPhoto } = value
+  const { items, photoDataUrl, photoCrop, colorPhoto, templateId, layouts } = value
   if (photoDataUrl !== undefined && !(typeof photoDataUrl === "string" && photoDataUrl.startsWith("data:image/"))) return false
   if (photoCrop !== undefined && !(isObject(photoCrop) && [photoCrop.zoom, photoCrop.offsetXFrac, photoCrop.offsetYFrac].every(Number.isFinite))) return false
-  if (!isOptional(colorPhoto, "boolean")) return false
+  if (!isOptional(colorPhoto, "boolean") || !isOptional(templateId, "string")) return false
+  const hasGeometry = (item: unknown): item is Record<string, unknown> => isObject(item) && GEOMETRY_KEYS.every((key) => isOptional(item[key], "number"))
+  if (layouts !== undefined && !(isObject(layouts) && Object.values(layouts).every((layout) => isObject(layout) && Object.values(layout).every(hasGeometry)))) return false
   if (items === undefined) return true
   return isObject(items) && Object.values(items).every(
-    (item) => isObject(item) && [item.dx, item.dy, item.scale, item.width].every((n) => isOptional(n, "number")) &&
-      isOptional(item.text, "string") && isOptional(item.verseId, "string") && isOptional(item.hidden, "boolean")
+    (item) => hasGeometry(item) && isOptional(item.text, "string") && isOptional(item.verseId, "string") && isOptional(item.hidden, "boolean")
   )
 }

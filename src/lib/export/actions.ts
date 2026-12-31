@@ -11,7 +11,7 @@ import { downloadBlob } from "@/lib/export/download"
 import { fontEmbedCSSFor } from "@/lib/export/fontCss"
 import { withFrozenCopy } from "@/lib/export/frozenCopy"
 import type { ObituaryData } from "@/lib/obituary/types"
-import { CARD_BACKGROUND } from "@/lib/photoCard/photoCard"
+import { resolveCardTemplate } from "@/lib/photoCard/photoCard"
 import { ensureFileReader } from "@/lib/utils/blobDataUrl"
 
 export type ExportKind = "png" | "pdf" | "share" | "print"
@@ -288,7 +288,7 @@ export async function exportPhotoCard(node: HTMLElement, data: ObituaryData, act
   const canvas = await withFrozenCopy(node, (copy) =>
     toCanvas(copy, {
       pixelRatio: CARD_PIXEL_RATIO, cacheBust: true,
-      backgroundColor: CARD_BACKGROUND, fontEmbedCSS, includeStyleProperties: styleProperties(),
+      backgroundColor: resolveCardTemplate(data).background, fontEmbedCSS, includeStyleProperties: styleProperties(),
     })
   )
   // لا toBlob من المكتبة: تتجاهل النوع المطلوب وتعطي PNG دائماً.
