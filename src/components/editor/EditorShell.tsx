@@ -37,8 +37,8 @@ const STEPS = [Step1Deceased, Step2Funeral, Step3Relatives, Step4Template]
 const SECTION_NUMERALS = ["١", "٢", "٣", "٤"]
 
 // العرض مشتق من ارتفاع الشاشة بنسبة A4، فتظهر الصفحة كاملة بلا تمرير داخلي على أي شاشة.
-// ٢٥٤px هو ارتفاع الهوامش وسطر الإرشاد وأزرار التصدير تحت المعاينة.
-const PREVIEW_MAX_WIDTH = `calc((100vh - 254px) * ${A4_WIDTH_PX} / ${A4_HEIGHT_PX})`
+// ٣٠٢px هو ارتفاع الهوامش وسطر الإرشاد وأزرار التصدير تحت المعاينة.
+const PREVIEW_MAX_WIDTH = `calc((100vh - 302px) * ${A4_WIDTH_PX} / ${A4_HEIGHT_PX})`
 
 /**
  * عنوان القسم مدمَج داخل الخط الفاصل نفسه (لا سطر مستقل فوقه) — بطلب صريح: رقم

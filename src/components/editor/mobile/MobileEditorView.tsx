@@ -36,6 +36,7 @@ import { PasteAppliedNotice, PasteObituaryFields } from "@/components/editor/Pas
 import { ProgressSummary } from "@/components/editor/ProgressSummary"
 import { revealSection, type EditTarget } from "@/components/editor/revealSection"
 import { AddRelativeCategoryField, GroupCard, RelativeGroupsOrder } from "@/components/editor/steps/Step3Relatives"
+import { PhotoCardButton } from "@/components/photo-card/PhotoCardButton"
 import { BottomSheet } from "@/components/editor/mobile/BottomSheet"
 import { PreviewZoom } from "@/components/editor/mobile/PreviewZoom"
 import { SECTION_GROUPS, STATIC_SECTIONS, type SectionGroupId } from "@/components/editor/mobile/sectionRegistry"
@@ -390,6 +391,7 @@ export function MobileEditorView() {
           </Button>
         }
       />
+      <PhotoCardButton />
       <ExtraExportActions onEdit={openTarget} />
       <p className="text-xs leading-relaxed text-black/65">
         عند التصدير تُحفظ نسخة من النعوة في أرشيف الموقع (<Link href="/privacy" prefetch={false} className="underline">التفاصيل</Link>).

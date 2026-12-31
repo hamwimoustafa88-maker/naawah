@@ -4,6 +4,7 @@
 import { withCustomTextBases } from "@/lib/obituary/customTexts"
 import { todayISO, withAutoRelativesOrder } from "@/lib/obituary/defaults"
 import { obituaryText } from "@/lib/obituary/render"
+import { isPhotoCard } from "@/lib/photoCard/photoCard"
 import { getTemplate } from "@/lib/templates/registry"
 import type { ObituaryData } from "@/lib/obituary/types"
 import type { SavedObituary } from "./savedObituaries"
@@ -42,7 +43,13 @@ export function readObituary(value: unknown): ObituaryData | null {
   }
   // صورة برابط خارجي تُفشل التصدير، وتكشف فتح النعوة لصاحب الرابط.
   const safePhoto = photoDataUrl === undefined || (typeof photoDataUrl === "string" && photoDataUrl.startsWith("data:image/"))
-  return safePhoto ? data : { ...data, deceased: { ...data.deceased, photoDataUrl: undefined } }
+  const safeCard = data.photoCard === undefined || isPhotoCard(data.photoCard)
+  if (safePhoto && safeCard) return data
+  return {
+    ...data,
+    deceased: safePhoto ? data.deceased : { ...data.deceased, photoDataUrl: undefined },
+    photoCard: safeCard ? data.photoCard : undefined,
+  }
 }
 
 /** نعوات الملف الصالحة، و`skipped` عدد التالف منها. يرمي إن لم يكن الملف نسخة احتياطية. */

@@ -108,6 +108,32 @@ body {
   }
 }
 
+/* بطاقة الصورة: ">" يستثني النسخة التي يلتقطها التصدير (frozenCopy.ts)، فلا يظهر الإطار في الملف. */
+.photo-card-stage > [data-photo-card] [data-card-item] {
+  cursor: grab;
+  outline: 3px dashed transparent;
+  outline-offset: 6px;
+}
+
+.photo-card-stage > [data-photo-card] [data-card-item="photo"] {
+  outline-offset: -8px;
+}
+
+.photo-card-stage > [data-photo-card] [data-card-item][data-selected] {
+  outline-color: #f4d27a;
+}
+
+.photo-card-stage > [data-photo-card] [data-card-item]:focus-visible {
+  outline-style: solid;
+  outline-color: #f4d27a;
+}
+
+@media (hover: hover) {
+  .photo-card-stage > [data-photo-card] [data-card-item]:hover:not([data-selected]) {
+    outline-color: rgb(255 255 255 / 0.45);
+  }
+}
+
 /* الحقل الذي وصل إليه المستخدم من المعاينة أو من ملخّص ما ينقص. */
 @keyframes edit-flash {
   from {

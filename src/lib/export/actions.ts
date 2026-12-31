@@ -11,6 +11,7 @@ import { downloadBlob } from "@/lib/export/download"
 import { fontEmbedCSSFor } from "@/lib/export/fontCss"
 import { withFrozenCopy } from "@/lib/export/frozenCopy"
 import type { ObituaryData } from "@/lib/obituary/types"
+import { CARD_BACKGROUND } from "@/lib/photoCard/photoCard"
 import { ensureFileReader } from "@/lib/utils/blobDataUrl"
 
 export type ExportKind = "png" | "pdf" | "share" | "print"
@@ -140,7 +141,7 @@ export interface ReadyImage {
  * إلى الصور، فلا يجده المستخدم عند الإرسال في واتساب. الصورة الظاهرة تُحفظ بالضغط المطوّل عليها.
  */
 function readyImageOnPhone(blob: Blob, filename: string): ReadyImage | undefined {
-  const canShareImage = navigator.canShare?.({ files: [new File([blob], filename, { type: "image/png" })] })
+  const canShareImage = navigator.canShare?.({ files: [new File([blob], filename, { type: blob.type })] })
   if (canShareImage || !matchMedia("(pointer: coarse)").matches) return undefined
   return { kind: "image", url: URL.createObjectURL(blob), download: () => downloadBlob(blob, filename) }
 }
@@ -229,21 +230,16 @@ export interface ReadyShare {
 
 const isShareRejection = (err: unknown, name: "AbortError" | "NotAllowedError") => err instanceof DOMException && err.name === name
 
-export async function exportShare(data: ObituaryData, archiveKey: string): Promise<ReadyShare | ReadyImage | undefined> {
-  const blob = await capturePngBlob()
-  const filename = buildFileName(data.deceased.name, "png")
-  const file = new File([blob], filename, { type: "image/png" })
-  const finish = () => {
-    void notifyStats(data)
-    void archiveAfterExport(data, archiveKey, "share")
-  }
+/** يفتح مشاركة الهاتف، أو يعيد ما يلزم لنقرة جديدة، أو ينزّل الملف حيث لا مشاركة. */
+async function shareImage(blob: Blob, filename: string, message: { title: string; text: string }, onShared: () => void): Promise<ReadyShare | ReadyImage | undefined> {
+  const file = new File([blob], filename, { type: blob.type })
   const download = () => {
     downloadBlob(blob, filename)
-    finish()
+    onShared()
   }
   const readyImage = readyImageOnPhone(blob, filename)
   if (readyImage) {
-    finish()
+    onShared()
     return readyImage
   }
   if (!navigator.canShare?.({ files: [file] })) {
@@ -252,13 +248,13 @@ export async function exportShare(data: ObituaryData, archiveKey: string): Promi
   }
   const share = async () => {
     try {
-      await navigator.share({ files: [file], title: "نعوة", text: shareMessage(data) })
+      await navigator.share({ files: [file], ...message })
     } catch (err) {
       // إغلاق نافذة المشاركة بلا اختيار تطبيق قرار من المستخدم لا عطل.
       if (isShareRejection(err, "AbortError")) return
       throw err
     }
-    finish()
+    onShared()
   }
   try {
     await share()
@@ -267,4 +263,40 @@ export async function exportShare(data: ObituaryData, archiveKey: string): Promi
     if (isShareRejection(err, "NotAllowedError")) return { kind: "share", share, download }
     throw err
   }
+}
+
+export async function exportShare(data: ObituaryData, archiveKey: string): Promise<ReadyShare | ReadyImage | undefined> {
+  const blob = await capturePngBlob()
+  return shareImage(blob, buildFileName(data.deceased.name, "png"), { title: "نعوة", text: shareMessage(data) }, () => {
+    void notifyStats(data)
+    void archiveAfterExport(data, archiveKey, "share")
+  })
+}
+
+/** عرض ٢١٦٠px. */
+const CARD_PIXEL_RATIO = 2
+
+/**
+ * بطاقة صورة الفقيد (lib/photoCard). JPEG لأن أغلبها صورة فوتوغرافية، وPNG يضاعف حجمها مرات.
+ * لا تُؤرشف ولا تُحتسب: الأرشيف ملف واحد لكل نعوة، فكانت البطاقة ستحلّ محل صورة النعوة ورابطها العام.
+ */
+export async function exportPhotoCard(node: HTMLElement, data: ObituaryData, action: "download" | "share"): Promise<ReadyShare | ReadyImage | undefined> {
+  await document.fonts?.ready
+  ensureFileReader()
+  const { toCanvas } = await import("html-to-image")
+  const fontEmbedCSS = await fontEmbedCSSFor(node)
+  const canvas = await withFrozenCopy(node, (copy) =>
+    toCanvas(copy, {
+      pixelRatio: CARD_PIXEL_RATIO, cacheBust: true,
+      backgroundColor: CARD_BACKGROUND, fontEmbedCSS, includeStyleProperties: styleProperties(),
+    })
+  )
+  // لا toBlob من المكتبة: تتجاهل النوع المطلوب وتعطي PNG دائماً.
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92))
+  if (!blob) throw new Error("فشل تحويل البطاقة إلى صورة")
+  const filename = buildFileName(data.deceased.name, "jpg", " - بطاقة")
+  if (action === "share") return shareImage(blob, filename, { title: "بطاقة", text: shareMessage(data) }, () => {})
+  const readyImage = readyImageOnPhone(blob, filename)
+  if (!readyImage) downloadBlob(blob, filename)
+  return readyImage
 }

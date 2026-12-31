@@ -5,7 +5,7 @@ import { FIXED_GENDER_BY_CATEGORY, SAMPLE_OBITUARY_DATA, createEmptyPerson, crea
 import { customTextDefault, withCustomTextBases } from "@/lib/obituary/customTexts"
 import type { BulkNameEntry } from "@/lib/obituary/bulkNames"
 import type { FitStatus } from "@/lib/obituary/exportChecks"
-import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
+import type { CustomTextKey, DeceasedInfo, FormatPrefs, FuneralInfo, NameStyleOverride, ObituaryData, Person, PhotoCard, PhotoCardItem, PhotoCardItemId, RelativeCategoryKey, RelativeGroup, RelativeNameStyle } from "@/lib/obituary/types"
 
 interface EditorState {
   data: ObituaryData
@@ -81,6 +81,10 @@ interface EditorState {
   updateRelativeNameStyle: (patch: Partial<RelativeNameStyle>) => void
   setBodyFontFamily: (fontFamily: string | undefined) => void
   setTemplate: (templateId: string) => void
+
+  updatePhotoCard: (patch: Partial<PhotoCard>) => void
+  updatePhotoCardItem: (id: PhotoCardItemId, patch: Partial<PhotoCardItem>) => void
+  removePhotoCardItem: (id: PhotoCardItemId) => void
 
   /** يُعيد id الفئة المُنشأة — يُستهلَك في mobile/MobileEditorView.tsx للتنقّل
    * التلقائي إلى شاشة الفئة الجديدة فور إضافتها (راجع AddRelativeCategoryField). */
@@ -216,7 +220,14 @@ export const useEditorStore = create<EditorState>((set) => ({
   setPreviewNameFontFamily: (fontFamily) => set({ previewNameFontFamily: fontFamily }),
 
   updateDeceased: (patch) =>
-    set((s) => ({ data: { ...s.data, deceased: { ...s.data.deceased, ...patch } } })),
+    set((s) => {
+      const data = { ...s.data, deceased: { ...s.data.deceased, ...patch } }
+      // اقتطاع البطاقة ضُبط على صورة النعوة السابقة.
+      if ("photoDataUrl" in patch && data.photoCard?.photoCrop && !data.photoCard.photoDataUrl) {
+        data.photoCard = { ...data.photoCard, photoCrop: undefined }
+      }
+      return { data }
+    }),
 
   updateFuneral: (patch) =>
     set((s) => ({ data: { ...s.data, funeral: { ...s.data.funeral, ...patch } } })),
@@ -253,6 +264,19 @@ export const useEditorStore = create<EditorState>((set) => ({
   setBodyFontFamily: (fontFamily) => set((s) => ({ data: { ...s.data, bodyFontFamily: fontFamily } })),
 
   setTemplate: (templateId) => set((s) => ({ data: { ...s.data, templateId } })),
+
+  updatePhotoCard: (patch) => set((s) => ({ data: { ...s.data, photoCard: { ...s.data.photoCard, ...patch } } })),
+  updatePhotoCardItem: (id, patch) =>
+    set((s) => {
+      const items = s.data.photoCard?.items
+      return { data: { ...s.data, photoCard: { ...s.data.photoCard, items: { ...items, [id]: { ...items?.[id], ...patch } } } } }
+    }),
+  removePhotoCardItem: (id) =>
+    set((s) => {
+      const items = { ...s.data.photoCard?.items }
+      delete items[id]
+      return { data: { ...s.data, photoCard: { ...s.data.photoCard, items: Object.keys(items).length > 0 ? items : undefined } } }
+    }),
 
   addRelativeGroup: (categoryKey) => {
     // كل فئة تُضاف تبدأ بعضو واحد جاهز للتعديل مباشرة (لا زر "إضافة اسم" فارغ) —

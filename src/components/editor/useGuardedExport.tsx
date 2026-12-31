@@ -5,9 +5,8 @@
 
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { AlertTriangle, Download, Share2 } from "lucide-react"
-import { Button } from "@/components/ui/Button"
-import { Dialog } from "@/components/ui/Dialog"
+import { AlertTriangle } from "lucide-react"
+import { ReadyExportDialog } from "@/components/editor/ReadyExportDialog"
 import { createPublicLink, exportPdf, exportPng, exportPrintPdf, exportShare, type ExportKind, type ReadyImage, type ReadyShare } from "@/lib/export/actions"
 import { exportIssues } from "@/lib/obituary/exportChecks"
 import { useEditorStore } from "@/store/editorStore"
@@ -61,56 +60,6 @@ export function useGuardedExport() {
     else void perform(kind)
   }
 
-  /** نقرة جديدة على صورة جاهزة: المشاركة تُفتح فوراً بلا انتظار تجهيزها. */
-  const shareReady = async (image: ReadyShare) => {
-    setReady(null)
-    try {
-      await image.share()
-    } catch (err) {
-      setError(ERROR_MESSAGES.share)
-      console.error(err)
-    }
-  }
-
-  const closeReady = () => {
-    if (ready?.kind === "image") URL.revokeObjectURL(ready.url)
-    setReady(null)
-  }
-
-  const readyImageDialog = ready?.kind === "image" && (
-    <Dialog title="الصورة جاهزة" onClose={closeReady}>
-      <p className="text-sm text-black/70">
-        اضغط مطوّلاً على الصورة، ثم اختر الحفظ في الصور أو المشاركة. بعد حفظها أرسلها من واتساب كأي صورة.
-      </p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- صورة مؤقتة في المتصفح لا يصلها مُحسِّن الصور */}
-      <img src={ready.url} alt="النعوة" className="mx-auto max-h-[55dvh] w-auto max-w-full rounded border border-black/15" />
-      <Button variant="outline" onClick={ready.download}>
-        <Download size={16} />
-        تحميل كملف
-      </Button>
-    </Dialog>
-  )
-
-  const readyShareDialog = ready?.kind === "share" && (
-    <Dialog title="الصورة جاهزة" onClose={closeReady}>
-      <p className="text-sm text-black/70">استغرق تجهيز الصورة وقتاً، فطلب الهاتف ضغطة جديدة لفتح المشاركة.</p>
-      <Button size="lg" onClick={() => void shareReady(ready)}>
-        <Share2 size={18} />
-        شارك الآن
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => {
-          ready.download()
-          closeReady()
-        }}
-      >
-        <Download size={16} />
-        تحميل الصورة بدلاً من ذلك
-      </Button>
-    </Dialog>
-  )
-
   const issuesDialog = pending
     ? createPortal(
         <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/40 p-4" onClick={() => setPending(null)}>
@@ -142,7 +91,9 @@ export function useGuardedExport() {
       )
     : null
 
-  const dialog = issuesDialog ?? (readyImageDialog || readyShareDialog)
+  const dialog = issuesDialog ?? (
+    <ReadyExportDialog ready={ready} imageAlt="النعوة" onClose={() => setReady(null)} onShareFailed={() => setError(ERROR_MESSAGES.share)} />
+  )
 
   return { busy, error, run, dialog, publicLink, clearPublicLink: () => setPublicLink(null) }
 }

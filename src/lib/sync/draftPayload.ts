@@ -5,8 +5,8 @@ import type { ObituaryData } from "@/lib/obituary/types"
 import { digestOf } from "./draftCrypto"
 
 const PAYLOAD_VERSION = 1
-/** أكبر من هذا (بحروف JSON) تُصغَّر الصورة: يبقى هامش تحت MAX_DRAFT_BYTES لبقية النعوة. */
-const MAX_PHOTO_CHARS = 1_400_000
+/** أكبر من هذا (بحروف JSON) تُصغَّر الصورتان معاً (النعوة وبطاقة الصورة): يبقى هامش تحت MAX_DRAFT_BYTES لبقية النعوة. */
+const MAX_PHOTOS_CHARS = 1_400_000
 /** إطار الصورة ٧×١٠سم، فهذا يكفي الطباعة بدقة عالية. */
 const PHOTO_SIDES_PX = [1600, 1100]
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,15 +34,28 @@ async function shrinkPhoto(dataUrl: string, maxSide: number): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.88)
 }
 
+async function shrinkToFit(dataUrl: string, maxChars: number): Promise<string> {
+  let result = dataUrl
+  for (const side of PHOTO_SIDES_PX) {
+    if (result.length <= maxChars) break
+    result = await shrinkPhoto(result, side)
+  }
+  return result
+}
+
 /** النعوة كما تُرسل: بصورتها الأصلية، أو مصغّرة إن كانت أكبر مما يقبله الخادم. */
 export async function withSendablePhoto(data: ObituaryData): Promise<ObituaryData> {
-  let photoDataUrl = data.deceased.photoDataUrl
-  if (!photoDataUrl || photoDataUrl.length <= MAX_PHOTO_CHARS) return data
-  for (const side of PHOTO_SIDES_PX) {
-    photoDataUrl = await shrinkPhoto(photoDataUrl, side)
-    if (photoDataUrl.length <= MAX_PHOTO_CHARS) break
+  const photo = data.deceased.photoDataUrl
+  const cardPhoto = data.photoCard?.photoDataUrl
+  if ((photo?.length ?? 0) + (cardPhoto?.length ?? 0) <= MAX_PHOTOS_CHARS) return data
+  const maxChars = photo && cardPhoto ? MAX_PHOTOS_CHARS / 2 : MAX_PHOTOS_CHARS
+  const photoDataUrl = photo && (await shrinkToFit(photo, maxChars))
+  const cardPhotoDataUrl = cardPhoto && (await shrinkToFit(cardPhoto, maxChars))
+  return {
+    ...data,
+    deceased: { ...data.deceased, photoDataUrl },
+    ...(data.photoCard && { photoCard: { ...data.photoCard, photoDataUrl: cardPhotoDataUrl } }),
   }
-  return { ...data, deceased: { ...data.deceased, photoDataUrl } }
 }
 
 export const serializePayload = (payload: DraftPayload) => JSON.stringify({ version: PAYLOAD_VERSION, ...payload })

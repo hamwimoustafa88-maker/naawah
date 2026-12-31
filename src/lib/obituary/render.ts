@@ -507,6 +507,13 @@ export function shareMessage(data: ObituaryData): string {
   return [openingLine, funeralParagraph, DEFAULT_PRINT_FOOTER_TEXT].filter(Boolean).join("\n\n")
 }
 
+/** دعاء بطاقة صورة الفقيد (lib/photoCard). */
+export function photoCardDua(gender: DeceasedInfo["gender"]): string {
+  return gender === "female"
+    ? "اللهم اغفر لها وارحمها، وأسكنها فسيح جناتك، وألهم أهلها وذويها الصبر والسلوان"
+    : "اللهم اغفر له وارحمه، وأسكنه فسيح جناتك، وألهم أهله وذويه الصبر والسلوان"
+}
+
 /** النص أعلى النعوة: الآية المختارة أو النص المخصّص بدلاً منها. */
 function topVerseText(deceased: DeceasedInfo): string {
   if (deceased.quranVerseId === "custom") return deceased.customTopText?.trim() ?? ""

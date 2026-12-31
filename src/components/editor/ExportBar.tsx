@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ChevronDown, Download, FileText, ImageIcon, Loader2, Printer, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { ExtraExportActions } from "@/components/editor/ExtraExportActions"
+import { PhotoCardButton } from "@/components/photo-card/PhotoCardButton"
 import type { EditTarget } from "@/components/editor/revealSection"
 import { TextSettingsPanel } from "@/components/editor/TextSettingsPanel"
 import { useGuardedExport, type GuardedExportKind } from "@/components/editor/useGuardedExport"
@@ -138,6 +139,7 @@ export function ExportBar({ onEdit }: { onEdit: (target: EditTarget) => void }) 
           </div>
         }
       />
+      <PhotoCardButton />
       <ExtraExportActions onEdit={onEdit} />
       <p className="text-xs leading-relaxed text-black/65">
         ملاحظة هامة: باستخدامك لهذا التطبيق فإنك تتعهد بصحة المعلومات والبيانات الواردة في تصميم النعوة.

@@ -272,6 +272,35 @@ export interface RelativeNameStyle {
   underline?: boolean
 }
 
+export type PhotoCardTextId = "verse" | "intro" | "title" | "name" | "about" | "death" | "funeral" | "dua"
+/** نص حرّ أضافه المستخدم. رقمه ثابت، ومنه مكانه الأول في البطاقة. */
+export type PhotoCardExtraId = `extra-${number}`
+export type PhotoCardItemId = "photo" | PhotoCardTextId | PhotoCardExtraId
+
+/** تعديل المستخدم لعنصر واحد في البطاقة، وكل حقل غائب يعني التصميم الأصلي. */
+export interface PhotoCardItem {
+  /** إزاحة عن مكانه الأصلي ببكسل البطاقة (راجع CARD_WIDTH_PX). */
+  dx?: number
+  dy?: number
+  scale?: number
+  /** أقصى عرض للسطر ببكسل البطاقة. للنصوص فقط. */
+  width?: number
+  text?: string
+  hidden?: boolean
+  /** للمخطوطة وحدها: "basmala" أو معرّف من QURAN_VERSES، أو "custom" لكتابة حرّة في text. غائب = «إنّا لله». */
+  verseId?: string
+}
+
+/** بطاقة صورة الفقيد: تصميم مستقل يُرسل مع النعوة (راجع lib/photoCard). لا يُطبع في النعوة. */
+export interface PhotoCard {
+  items?: Partial<Record<PhotoCardItemId, PhotoCardItem>>
+  /** صورة للبطاقة وحدها. غائبة = صورة الفقيد في النعوة. */
+  photoDataUrl?: string
+  photoCrop?: PhotoCrop
+  /** غائب = أبيض وأسود. */
+  colorPhoto?: boolean
+}
+
 export interface ObituaryData {
   deceased: DeceasedInfo
   funeral: FuneralInfo
@@ -292,4 +321,5 @@ export interface ObituaryData {
   nameStyle?: NameStyleOverride
   /** تنسيق أسماء الأقارب وأزواجهم في النعوة — لا يشمل اسم الفقيد ولا الصفات والروابط. */
   relativeNameStyle?: RelativeNameStyle
+  photoCard?: PhotoCard
 }

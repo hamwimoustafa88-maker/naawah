@@ -48,7 +48,7 @@ function PhotoSizeStepper({ value, onChange }: { value: number; onChange: (v: nu
   )
 }
 
-const PHOTO_ERRORS = {
+export const PHOTO_ERRORS = {
   unreadable: "لم تصل الصورة من الجهاز. إن كانت محفوظة في السحابة (Google Photos أو iCloud) فافتحها هناك أولاً حتى تُنزَّل، ثم اخترها من جديد.",
   unsupported: "تعذّر فتح هذه الصورة، وقد يكون ملفها تالفاً. التقط لها لقطة شاشة وارفع اللقطة.",
 }

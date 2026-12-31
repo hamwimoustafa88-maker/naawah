@@ -33,6 +33,15 @@ describe("parseBackup", () => {
     const { obituaries } = parseBackup(serializeBackup([saved("a", { ...data, deceased: { ...data.deceased, photoDataUrl: "https://example.com/x.png" } })]))
     expect(obituaries[0].data.deceased.photoDataUrl).toBeUndefined()
   })
+
+  it("يحذف بطاقة صورة تالفة ويُبقي النعوة", () => {
+    const data = named("سامي اختبار")
+    const cards = [{ items: { name: { dx: "يمين" } } }, { photoDataUrl: "https://example.com/x.png" }, "نص"]
+    const { obituaries } = parseBackup(serializeBackup(cards.map((photoCard, i) => saved(`c${i}`, { ...data, photoCard }))))
+    expect(obituaries.map((item) => item.data.photoCard)).toEqual([undefined, undefined, undefined])
+    const valid = { items: { name: { dx: 40, dy: -10 } } }
+    expect(parseBackup(serializeBackup([saved("v", { ...data, photoCard: valid })])).obituaries[0].data.photoCard).toEqual(valid)
+  })
 })
 
 describe("obituariesToRestore", () => {
