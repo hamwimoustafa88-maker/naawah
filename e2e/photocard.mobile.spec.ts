@@ -37,6 +37,17 @@ test("السحب بالإصبع يحرّك النص بلا تمرير الصفح
 
   await dragDown("verse")
 
+  // نص صغير على الهاتف: زاويته تُسحب بالإصبع، ووسطه يبقى للتحريك.
+  await dragDown("title")
+  const title = (await item(page, "title").boundingBox())!
+  const handle = (await page.locator('[data-corner="bottom-right"] > div').boundingBox())!
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
+  await touch("touchStart", [{ x, y }])
+  for (let step = 1; step <= 6; step++) await touch("touchMove", [{ x: x + step * 6, y: y + step * 2 }])
+  await touch("touchEnd", [])
+  await expect.poll(async () => (await item(page, "title").boundingBox())!.width).toBeGreaterThan(title.width * 1.2)
+  expect(await page.locator(".photo-card-stage").boundingBox()).toEqual(card)
+
   await studio(page).getByRole("button", { name: /^الصورة(?! الكاملة)/ }).click()
   await page.getByLabel("صورة البطاقة").setInputFiles("e2e/files/photo.webp")
   await expect(item(page, "photo")).toBeVisible()

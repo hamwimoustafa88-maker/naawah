@@ -10,7 +10,7 @@ export interface Box {
   height: number
 }
 
-export type CardTemplateId = "night" | "ivory" | "emerald" | "white" | "navy" | "portrait"
+export type CardTemplateId = "night" | "ivory" | "ribbon" | "white" | "navy" | "portrait"
 
 export interface CardTemplate {
   id: CardTemplateId
@@ -26,7 +26,7 @@ export interface CardTemplate {
   nameSizePx: number
   photo: Box
   /** fade: تتلاشى حوافها في الخلفية. والبقية بحافة واضحة. */
-  photoShape: "fade" | "circle" | "arch" | "framed"
+  photoShape: "fade" | "ribbon" | "arch" | "framed"
   /** أقصى تلاشٍ كنسبة من عرض الصورة وارتفاعها، للشكل fade. */
   fade: { x: number; y: number }
   /** تعتيم من أسفل البطاقة تُقرأ فوقه النصوص، لصورة تملأ البطاقة: ارتفاعه. */
@@ -69,12 +69,12 @@ export const CARD_TEMPLATES: CardTemplate[] = [
     verseBand: { top: 78, height: 112 }, bottomWidthPx: 720, ornament: "diamond", extra: { centerX: 194, top: 420, widthPx: 240 },
   },
   {
-    id: "emerald", label: "النجمة الزمردية",
-    background: "#0f3329", outline: "#f4d27a", colors: { text: "#eef1e6", name: "#e6c87f", accent: "#c9a653" }, invertVerse: true,
-    nameFont: "var(--font-scheherazade)", bodyFont: TAJAWAL, nameSizePx: 92,
-    photo: { left: 362, top: 287, width: 356, height: 356 }, photoShape: "circle", fade: { x: 0, y: 0 },
-    textArea: { top: 748, bottom: 88 }, main: { side: "center", widthPx: 880, align: "center" },
-    verseBand: { top: 74, height: 112 }, ornament: "diamond", extra: { centerX: 176, top: 420, widthPx: 240 },
+    id: "ribbon", label: "شريط الحداد",
+    background: "#edeae4", outline: "#7a4b12", colors: { text: "#33302c", name: "#171513", accent: "#857458" }, invertVerse: false,
+    nameFont: "var(--font-scheherazade)", bodyFont: TAJAWAL, nameSizePx: 96,
+    photo: { left: 325, top: 214, width: 430, height: 530 }, photoShape: "ribbon", fade: { x: 0, y: 0 },
+    textArea: { top: 790, bottom: 84 }, main: { side: "center", widthPx: 880, align: "center" },
+    verseBand: { top: 56, height: 108 }, ornament: "line", extra: { centerX: 160, top: 560, widthPx: 230 },
   },
   {
     id: "white", label: "الأبيض الهادئ",

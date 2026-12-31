@@ -52,20 +52,12 @@ function IvoryFrame({ accent }: { accent: string }) {
   )
 }
 
-/** إطار بزوايا مشطوفة، ونجمة تقطعه في منتصف أعلاه وأسفله. */
-function EmeraldFrame({ accent, background }: { accent: string; background: string }) {
-  const chamfer = (inset: number, cut: number) =>
-    `M${inset + cut},${inset} H${W - inset - cut} L${W - inset},${inset + cut} V${H - inset - cut} L${W - inset - cut},${H - inset} H${inset + cut} L${inset},${H - inset - cut} V${inset + cut}Z`
+/** شريط أغمق يمرّ خلف الصورة، يمتد بعرض البطاقة. */
+function RibbonFrame({ hasPhoto }: { hasPhoto: boolean }) {
   return (
     <>
-      <path d={chamfer(32, 70)} fill="none" stroke={accent} strokeWidth={2.5} />
-      <path d={chamfer(44, 65)} fill="none" stroke={accent} strokeWidth={1} opacity={0.7} />
-      {[38, H - 38].map((y) => (
-        <g key={y} transform={`translate(${W / 2} ${y})`}>
-          <rect x={-44} y={-12} width={88} height={24} fill={background} />
-          <polygon points={starPoints(17, 10.5)} fill={accent} />
-        </g>
-      ))}
+      {hasPhoto && <rect x={0} y={0} width={W} height={480} fill="#d6cfc2" />}
+      <rect x={0} y={H - 34} width={W} height={34} fill="#171513" />
     </>
   )
 }
@@ -90,15 +82,15 @@ function PortraitFrame({ accent }: { accent: string }) {
   return <>{inCorners(<path d="M36,130 V36 H130" fill="none" stroke={accent} strokeWidth={3} />)}</>
 }
 
-/** لوح الكحلي خلف الصورة، وبقية الإطارات فوقها. */
-export const FRAME_BEHIND_PHOTO: CardTemplateId[] = ["navy"]
+/** ألوان عريضة خلف الصورة، وبقية الإطارات فوقها. */
+export const FRAME_BEHIND_PHOTO: CardTemplateId[] = ["navy", "ribbon"]
 
 export function CardFrame({ template, hasPhoto }: { template: CardTemplate; hasPhoto: boolean }) {
   const { accent } = template.colors
   const frames: Record<CardTemplateId, ReactNode> = {
     night: <NightFrame accent={accent} />,
     ivory: <IvoryFrame accent={accent} />,
-    emerald: <EmeraldFrame accent={accent} background={template.background} />,
+    ribbon: <RibbonFrame hasPhoto={hasPhoto} />,
     white: <WhiteFrame />,
     navy: <NavyFrame accent={accent} hasPhoto={hasPhoto} />,
     portrait: <PortraitFrame accent={accent} />,
@@ -112,7 +104,6 @@ export function CardFrame({ template, hasPhoto }: { template: CardTemplate; hasP
 
 /** border-radius لشكل الصورة. */
 export function photoRadius({ photoShape }: CardTemplate, box: Box): string | undefined {
-  if (photoShape === "circle") return "50%"
   return photoShape === "arch" ? `${box.width / 2}px ${box.width / 2}px 0 0` : undefined
 }
 
@@ -123,20 +114,18 @@ export function PhotoSurround({ template, box }: { template: CardTemplate; box: 
     <div style={{ position: "absolute", inset: -gap, border: `${width}px solid ${accent}`, pointerEvents: "none", ...extra }} />
   )
   switch (template.photoShape) {
-    case "circle": {
-      // مربّعان متقاطعان يحيطان بالدائرة: النجمة الثمانية.
-      const half = box.width / 2 + 10
+    case "ribbon": {
+      // إطار أبيض كالصور المطبوعة، وشريط أسود يلفّ زاويته.
+      const [mat, start, band] = [18, box.width * 0.27, box.width * 0.13]
+      const [width, height] = [box.width + mat * 2, box.height + mat * 2]
       return (
-        <svg
-          viewBox={`${-half * 1.5} ${-half * 1.5} ${half * 3} ${half * 3}`}
-          style={{ position: "absolute", left: "50%", top: "50%", width: half * 3, height: half * 3, transform: "translate(-50%, -50%)", pointerEvents: "none" }}
-          aria-hidden
-        >
-          <g fill="none" stroke={accent}>
-            {[0, 45].map((angle) => <rect key={angle} x={-half} y={-half} width={half * 2} height={half * 2} transform={`rotate(${angle})`} strokeWidth={2.5} />)}
-            <circle r={box.width / 2 + 2} strokeWidth={5} />
-          </g>
-        </svg>
+        <>
+          {ring(mat, mat, { borderColor: "#ffffff" })}
+          {ring(mat + 1.5, 1.5)}
+          <svg viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: -mat, top: -mat, width, height, maxWidth: "none", pointerEvents: "none" }} aria-hidden>
+            <polygon points={`0,${start} ${start},0 ${start + band},0 0,${start + band}`} fill="#111111" />
+          </svg>
+        </>
       )
     }
     case "arch": {

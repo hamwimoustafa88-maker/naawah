@@ -9,10 +9,11 @@ import { ChevronRight, Download, Loader2, Share2, Undo2 } from "lucide-react"
 import { ReadyExportDialog } from "@/components/editor/ReadyExportDialog"
 import { PhotoCardCanvas, type CardDrag } from "@/components/photo-card/PhotoCardCanvas"
 import { PhotoCardPanel } from "@/components/photo-card/PhotoCardPanel"
+import { TransformBox } from "@/components/photo-card/TransformBox"
 import { Button } from "@/components/ui/Button"
 import { exportPhotoCard, type ReadyImage, type ReadyShare } from "@/lib/export/actions"
 import type { PhotoCardItemId } from "@/lib/obituary/types"
-import { CARD_HEIGHT_PX, CARD_WIDTH_PX, boundedOffset, isExtraId, resolveCardItem, resolveCardPhoto, snappedOffset, type Box } from "@/lib/photoCard/photoCard"
+import { CARD_HEIGHT_PX, CARD_WIDTH_PX, boundedOffset, fittedScale, isCardItemRightAligned, isExtraId, resizedFromCorner, resolveCardItem, resolveCardPhoto, snappedOffset, type Box, type CardCorner } from "@/lib/photoCard/photoCard"
 import { useEditorStore } from "@/store/editorStore"
 
 /** حركة أقل من هذا ضغطة لاختيار العنصر لا سحب له. */
@@ -42,6 +43,8 @@ function useAreaAboveKeyboard() {
   return area
 }
 
+const itemAt = (element: Element) => element.closest<HTMLElement>("[data-card-item]")?.dataset.cardItem as PhotoCardItemId | undefined
+
 export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
   const data = useEditorStore((s) => s.data)
   const updateItem = useEditorStore((s) => s.updatePhotoCardItem)
@@ -60,7 +63,7 @@ export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const pressRef = useRef<{ id: PhotoCardItemId; pointerId: number; x: number; y: number; from: { dx: number; dy: number }; box: Box; moved: boolean; last?: CardDrag } | null>(null)
+  const pressRef = useRef<{ id: PhotoCardItemId; pointerId: number; x: number; y: number; from: { dx: number; dy: number; scale: number }; box: Box; corner?: CardCorner; moved: boolean; last?: CardDrag } | null>(null)
   const [scale, setScale] = useState(0)
   const visibleArea = useAreaAboveKeyboard()
 
@@ -118,17 +121,27 @@ export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
 
   /** نص كبر أو طال قد يتجاوز حافة البطاقة، فيُعاد إلى داخلها بعد رسمه. */
   const keepInside = (id: PhotoCardItemId) => {
-    requestAnimationFrame(() => moveTo(id, resolveCardItem(id, useEditorStore.getState().data)))
+    requestAnimationFrame(() => {
+      const box = boxOf(id)
+      const item = resolveCardItem(id, useEditorStore.getState().data)
+      const largest = box ? fittedScale(id, box, item.scale) : item.scale
+      if (item.scale <= largest) return moveTo(id, item)
+      updateItem(id, { scale: largest })
+      requestAnimationFrame(() => moveTo(id, item))
+    })
   }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (pressRef.current || e.button !== 0) return
-    const id = (e.target as Element).closest<HTMLElement>("[data-card-item]")?.dataset.cardItem as PhotoCardItemId | undefined
+    const target = e.target as Element
+    const handle = target.closest<HTMLElement>("[data-corner]")?.dataset.corner
+    const id = handle && selectedId ? selectedId : itemAt(target)
     setSelectedId(id ?? null)
     const box = id && boxOf(id)
     if (!id || !box) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    pressRef.current = { id, pointerId: e.pointerId, x: e.clientX, y: e.clientY, from: resolveCardItem(id, data), box, moved: false }
+    const corner: CardCorner | undefined = handle ? { x: handle.includes("right") ? 1 : -1, y: handle.includes("bottom") ? 1 : -1 } : undefined
+    pressRef.current = { id, pointerId: e.pointerId, x: e.clientX, y: e.clientY, from: resolveCardItem(id, data), box, corner, moved: false }
   }
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -137,8 +150,13 @@ export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
     const [x, y] = [e.clientX - press.x, e.clientY - press.y]
     if (!press.moved && Math.hypot(x, y) < DRAG_THRESHOLD_PX) return
     press.moved = true
-    const to = { dx: press.from.dx + x / scale, dy: press.from.dy + y / scale }
-    press.last = { id: press.id, ...boundedOffset(press.id, press.box, press.from, snappedOffset(press.id, press.box, press.from, to)) }
+    const { id, box, from, corner } = press
+    if (corner) {
+      press.last = { id, ...resizedFromCorner(id, box, from, corner, { x: x / scale, y: y / scale }, isCardItemRightAligned(id, data) ? 1 : 0.5) }
+    } else {
+      const to = { dx: from.dx + x / scale, dy: from.dy + y / scale }
+      press.last = { id, scale: from.scale, ...boundedOffset(id, box, from, snappedOffset(id, box, from, to)) }
+    }
     setDrag(press.last)
   }
 
@@ -148,7 +166,14 @@ export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
     if (press?.pointerId !== e.pointerId) return
     pressRef.current = null
     // من المرجع لا من الحالة: الإفلات السريع يسبق رسم آخر حركة فيضيع جزء من السحب.
-    if (press.last) updateItem(press.last.id, { dx: press.last.dx, dy: press.last.dy })
+    if (press.last) {
+      const { id, dx, dy, scale: resized } = press.last
+      updateItem(id, press.corner ? { dx, dy, scale: resized } : { dx, dy })
+    } else if (press.corner) {
+      // ضغطة بلا سحب على زاوية تغطي عنصراً مجاوراً: المقصود ذلك العنصر.
+      const beneath = document.elementsFromPoint(e.clientX, e.clientY).map(itemAt).find(Boolean)
+      if (beneath) setSelectedId(beneath)
+    }
     setDrag(null)
   }
 
@@ -234,6 +259,7 @@ export function PhotoCardStudio({ onClose }: { onClose: () => void }) {
                 onKeyDown={onCardKeyDown}
               >
                 <PhotoCardCanvas ref={cardRef} data={data} drag={drag} selectedId={selectedId} />
+                {selectedId && scale > 0 && <TransformBox key={selectedId} cardRef={cardRef} id={selectedId} data={data} drag={drag} stageScale={scale} />}
               </div>
             </div>
           </div>

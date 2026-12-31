@@ -49,7 +49,9 @@ function freezeLines(root: HTMLElement) {
   // القياس كله قبل أول تعديل: كل <br> يُضاف يعيد تخطيط الصفحة.
   const blocks = [...textsByBlock].map(([block, texts]) => {
     const style = getComputedStyle(block)
-    const lineHeight = (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2) * scale
+    // مقياس العنصر نفسه لا الصفحة: نص صُغّر في البطاقة أسطره متقاربة، فتُحسب سطراً واحداً.
+    const blockScale = block.getBoundingClientRect().width / block.offsetWidth || scale
+    const lineHeight = (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2) * blockScale
     // السطر المضبوط من الحافتين (قالب الصحيفة) يملأ عرضه بمسافاته، ومنع الالتفاف يلغي ضبطه.
     const starts = style.textAlign === "justify" ? null : lineStarts(texts, lineHeight * NEW_LINE_RATIO)
     // ما لا يُثبَّت يُكتب له أسلوبه صراحةً، وإلا ورث منع الالتفاف من صف الفئات حوله.

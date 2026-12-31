@@ -71,12 +71,67 @@ test("المخطوطة تُسحب بالفأرة رسمةً كانت أو كتا
   }
 })
 
-const TEMPLATES = ["الليلي الذهبي", "المحراب العاجي", "النجمة الزمردية", "الأبيض الهادئ", "الكحلي الجانبي", "الصورة الكاملة"]
+const TEMPLATES = ["الليلي الذهبي", "المحراب العاجي", "شريط الحداد", "الأبيض الهادئ", "الكحلي الجانبي", "الصورة الكاملة"]
 const pickTemplate = async (page: Page, name: string) => {
   await studio(page).getByRole("button", { name: "شكل البطاقة", exact: true }).click()
   await studio(page).getByRole("button", { name, exact: true }).click()
   await expect(studio(page).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true")
 }
+
+const corner = (page: Page, name: string) => page.locator(`[data-corner="${name}"] > div`)
+async function dragCorner(page: Page, name: string, x: number, y: number) {
+  const box = (await corner(page, name).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + x, box.y + box.height / 2 + y, { steps: 6 })
+  await page.mouse.up()
+}
+
+test("سحب الزاوية يكبّر العنصر من مكانه بلا إزاحة غيره، ويُحفظ ويُلغى", async ({ page }) => {
+  await openSavedObituary(page, DENSE_OBITUARY)
+  await openCard(page)
+  await expect(page.locator("[data-transform-box]")).toBeHidden()
+  await studio(page).getByRole("button", { name: /^الصورة(?! الكاملة)/ }).click()
+  await page.getByLabel("صورة البطاقة").setInputFiles("e2e/files/photo.webp")
+  await expect(item(page, "photo")).toBeVisible()
+
+  for (const id of ["name", "verse", "photo"]) {
+    await item(page, id).click()
+    await page.waitForTimeout(700)
+    const before = (await item(page, id).boundingBox())!
+    const title = await item(page, "title").boundingBox()
+    // الزاوية السفلى اليسرى: العليا اليمنى تبقى مكانها.
+    await dragCorner(page, "bottom-left", before.width * 0.2, -before.height * 0.2)
+    const after = (await item(page, id).boundingBox())!
+    expect(after.width / before.width, id).toBeCloseTo(0.8, 1)
+    expect(after.height / before.height, id).toBeCloseTo(0.8, 1)
+    expect(Math.abs(after.x + after.width - before.x - before.width), id).toBeLessThan(2)
+    expect(Math.abs(after.y - before.y), id).toBeLessThan(2)
+    expect(await item(page, "title").boundingBox(), id).toEqual(title)
+    // المقبض يتبع العنصر.
+    const handle = (await corner(page, "bottom-left").boundingBox())!
+    expect(Math.abs(handle.x + handle.width / 2 - after.x), id).toBeLessThan(10)
+    expect(Math.abs(handle.y + handle.height / 2 - after.y - after.height), id).toBeLessThan(10)
+
+    await page.waitForTimeout(700)
+    await studio(page).getByRole("button", { name: "تراجع" }).click()
+    await expect.poll(async () => (await item(page, id).boundingBox())!.width, id).toBeCloseTo(before.width, 0)
+  }
+
+  await item(page, "name").click()
+  await page.waitForTimeout(700)
+  const original = (await item(page, "name").boundingBox())!
+  await dragCorner(page, "top-left", -60, -40)
+  const grown = (await item(page, "name").boundingBox())!
+  expect(grown.width).toBeGreaterThan(original.width + 20)
+  await page.waitForTimeout(1500)
+  await openEditor(page)
+  await openCard(page)
+  await expect.poll(async () => (await item(page, "name").boundingBox())!.width).toBeCloseTo(grown.width, 0)
+  await item(page, "name").click()
+  await studio(page).getByRole("button", { name: "إعادة إلى مكانه وحجمه" }).click()
+  await expect.poll(async () => (await item(page, "name").boundingBox())!.width).toBeCloseTo(original.width, 0)
+})
 
 test("الأشكال الستة: النصوص داخل البطاقة بلا تداخل، بصورة وبلا صورة", async ({ page }) => {
   await openSavedObituary(page, DENSE_OBITUARY)

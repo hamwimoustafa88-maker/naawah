@@ -9,7 +9,7 @@ import { photoCropTransform } from "@/lib/obituary/photoCrop"
 import type { ObituaryData, PhotoCardExtraId, PhotoCardItemId, PhotoCardTextId } from "@/lib/obituary/types"
 import {
   BOTTOM_TEXT_IDS, CARD_HEIGHT_PX, CARD_WIDTH_PX, SIDE_TEXT_IDS,
-  cardExtraIds, cardItemLabel, defaultLineWidth, extraHome, isCardItemAbsent, isExtraId, photoBox, photoFades, resolveCardItem, resolveCardPhoto,
+  cardExtraIds, cardItemLabel, defaultLineWidth, extraHome, isCardItemAbsent, isCardItemRightAligned, isExtraId, photoBox, photoFades, resolveCardItem, resolveCardPhoto,
   resolveCardTemplate, resolveCardVerse, verseWidth,
 } from "@/lib/photoCard/photoCard"
 import type { Box, CardTemplate } from "@/lib/photoCard/templates"
@@ -104,11 +104,12 @@ export interface CardDrag {
   id: PhotoCardItemId
   dx: number
   dy: number
+  scale: number
 }
 
 export function PhotoCardCanvas({ data, drag = null, selectedId = null, isPreview, ref }: {
   data: ObituaryData
-  /** إزاحة العنصر المسحوب الآن، قبل حفظها عند الإفلات. */
+  /** إزاحة العنصر المسحوب الآن ومقياسه، قبل حفظهما عند الإفلات. */
   drag?: CardDrag | null
   selectedId?: PhotoCardItemId | null
   /** نموذج مصغّر في قائمة الأشكال: للعرض فقط بلا عناصر قابلة للاختيار. */
@@ -121,7 +122,7 @@ export function PhotoCardCanvas({ data, drag = null, selectedId = null, isPrevie
   const hasPhoto = photo !== null && !photoItem.hidden
   const texts = [...SIDE_TEXT_IDS, ...BOTTOM_TEXT_IDS].map((id) => ({ id, ...resolveCardItem(id, data) }))
   const verse = resolveCardVerse(data)
-  const columnRef = useCardFit(JSON.stringify([template.id, hasPhoto, verse.id, verse.text, texts.map(({ text, scale, width, hidden }) => [text, scale, width, hidden])]))
+  const columnRef = useCardFit(JSON.stringify([template.id, hasPhoto, verse.id, verse.text, texts.map(({ text, width, hidden }) => [text, width, hidden])]))
 
   const itemProps = (id: PhotoCardItemId) => isPreview ? {} : ({
     "data-card-item": id,
@@ -138,17 +139,21 @@ export function PhotoCardCanvas({ data, drag = null, selectedId = null, isPrevie
   const renderText = (id: PhotoCardTextId | PhotoCardExtraId): ReactNode => {
     if (isCardItemAbsent(id, data)) return null
     const item = resolveCardItem(id, data)
-    const { dx, dy } = drag?.id === id ? drag : item
+    const { dx, dy, scale } = drag?.id === id ? drag : item
+    const isRight = isCardItemRightAligned(id, data)
     const frame: CSSProperties = {
       width: "max-content",
       maxWidth: item.width ?? defaultLineWidth(id, data),
-      transform: `translate(${dx}px, ${dy}px)`,
+      // المقياس في transform لا في حجم الخط: التكبير لا يعيد توزيع الأسطر ولا يزيح بقية النصوص.
+      transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+      transformOrigin: isRight ? "100% 50%" : "50% 50%",
+      "--item-scale": scale,
       pointerEvents: "auto",
-      textAlign: isRightAligned && SIDE_TEXT_IDS.includes(id as PhotoCardTextId) ? "right" : "center",
-    }
+      textAlign: isRight ? "right" : "center",
+    } as CSSProperties
     const ornament = <Ornament template={template} width={fitted(ORNAMENT_WIDTH_PX)} />
     if (id === "verse" && verse.file) {
-      const widthPx = verseWidth(verse, data) * item.scale
+      const widthPx = verseWidth(verse, data)
       return (
         <div key={id} {...itemProps(id)} style={{ ...frame, maxWidth: undefined }}>
           <div style={{ width: fitted(widthPx), marginInline: "auto", marginBottom: verseBand ? 0 : fitted(16) }}>
@@ -160,7 +165,7 @@ export function PhotoCardCanvas({ data, drag = null, selectedId = null, isPrevie
     }
     const { sizePx, ...style } = textStyle(id, template)
     return (
-      <div key={id} {...itemProps(id)} style={{ ...frame, ...style, fontSize: fitted(sizePx * item.scale), textWrap: "balance", overflowWrap: "anywhere" }}>
+      <div key={id} {...itemProps(id)} style={{ ...frame, ...style, fontSize: fitted(sizePx), textWrap: "balance", overflowWrap: "anywhere" }}>
         {id === "dua" && template.ornament !== "none" && <div style={{ marginBottom: fitted(18) }}>{ornament}</div>}
         {/* سطر لكل فقرة لا white-space: التصدير يثبّت الأسطر بـnowrap الذي يلغي فواصل المستخدم. */}
         {(id === "verse" ? verse.text : item.text).split("\n").map((line, i) => <div key={i}>{line.trim() || <br />}</div>)}

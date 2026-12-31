@@ -111,8 +111,8 @@ body {
 /* بطاقة الصورة: ">" يستثني النسخة التي يلتقطها التصدير (frozenCopy.ts)، فلا يظهر الإطار في الملف. */
 .photo-card-stage > [data-photo-card] [data-card-item] {
   cursor: grab;
-  outline: 3px dashed transparent;
-  outline-offset: 6px;
+  outline: calc(3px / var(--item-scale, 1)) dashed transparent;
+  outline-offset: calc(6px / var(--item-scale, 1));
 }
 
 /* المتصفح يسحب الصورة كملف عند الضغط عليها، فيقطع سحبنا للمخطوطة. الضغط يصل إلى العنصر نفسه. */
@@ -124,11 +124,8 @@ body {
   outline-offset: -8px;
 }
 
-.photo-card-stage > [data-photo-card] [data-card-item][data-selected] {
-  outline-color: var(--card-outline);
-}
-
-.photo-card-stage > [data-photo-card] [data-card-item]:focus-visible {
+/* العنصر المختار يحيط به إطار TransformBox. */
+.photo-card-stage > [data-photo-card] [data-card-item]:focus-visible:not([data-selected]) {
   outline-style: solid;
   outline-color: var(--card-outline);
 }

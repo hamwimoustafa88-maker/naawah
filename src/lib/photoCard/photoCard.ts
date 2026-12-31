@@ -110,7 +110,7 @@ export function isCardItemAbsent(id: PhotoCardItemId, data: ObituaryData): boole
   return !item.text.trim()
 }
 
-export const CARD_SCALE = { min: 0.5, max: 2, step: 0.1 }
+export const CARD_SCALE = { min: 0.3, max: 3, step: 0.1 }
 export const CARD_LINE_WIDTH = { min: 240, max: 1000, step: 60 }
 
 /** بلا صورة تتوسّط النصوص البطاقة كلها. */
@@ -152,6 +152,10 @@ export function defaultCardText(id: PhotoCardItemId, data: ObituaryData): string
       return photoCardDua(deceased.gender)
   }
 }
+
+/** نص جانب الصورة محاذٍ إلى اليمين، فيكبر من يمينه كي تبقى أطراف النصوص على خط واحد. */
+export const isCardItemRightAligned = (id: PhotoCardItemId, data: ObituaryData): boolean =>
+  hasCardPhoto(data) && resolveCardTemplate(data).main.align === "right" && SIDE_TEXT_IDS.includes(id as PhotoCardTextId)
 
 export interface ResolvedCardItem {
   dx: number
@@ -256,6 +260,39 @@ export function boundedOffset(id: PhotoCardItemId, box: Box, from: { dx: number;
     dx: Math.round(clamp(to.dx, from.dx + margins.x - box.left, from.dx + CARD_WIDTH_PX - margins.x - box.left - box.width)),
     dy: Math.round(clamp(to.dy, from.dy + margins.y - box.top, from.dy + CARD_HEIGHT_PX - margins.y - box.top - box.height)),
   }
+}
+
+/** أكبر مقياس يبقى معه النص داخل البطاقة. والصورة قد تتجاوزها. */
+export function fittedScale(id: PhotoCardItemId, box: Pick<Box, "width" | "height">, scale: number): number {
+  if (id === "photo") return CARD_SCALE.max
+  const room = Math.min((CARD_WIDTH_PX - 2 * TEXT_MARGIN_PX) / box.width, (CARD_HEIGHT_PX - 2 * TEXT_MARGIN_PX) / box.height)
+  return Math.max(CARD_SCALE.min, Math.min(CARD_SCALE.max, Math.floor(scale * room * 1000) / 1000))
+}
+
+/** الزاوية المسحوبة: x يمين (١) أو يسار (-١)، وy أسفل (١) أو أعلى (-١). */
+export interface CardCorner {
+  x: 1 | -1
+  y: 1 | -1
+}
+
+/**
+ * المقياس والإزاحة بعد سحب زاوية بمقدار move: الأبعاد تكبر معاً، والزاوية المقابلة ثابتة ما دام
+ * العنصر داخل البطاقة. originX هو موضع نقطة التكبير الأفقية في العنصر (٠ يساره و١ يمينه).
+ */
+export function resizedFromCorner(
+  id: PhotoCardItemId, box: Box, from: { dx: number; dy: number; scale: number }, corner: CardCorner, move: { x: number; y: number }, originX = 0.5
+): { dx: number; dy: number; scale: number } {
+  const [diagonalX, diagonalY] = [corner.x * box.width, corner.y * box.height]
+  const ratio = 1 + (move.x * diagonalX + move.y * diagonalY) / (diagonalX ** 2 + diagonalY ** 2)
+  const scale = Math.round(Math.min(Math.max(from.scale * ratio, CARD_SCALE.min), fittedScale(id, box, from.scale)) * 1000) / 1000
+  const [width, height] = [box.width * scale / from.scale, box.height * scale / from.scale]
+  const next: Box = {
+    left: corner.x === 1 ? box.left : box.left + box.width - width,
+    top: corner.y === 1 ? box.top : box.top + box.height - height,
+    width, height,
+  }
+  const offset = { dx: from.dx + next.left - box.left + originX * (width - box.width), dy: from.dy + next.top - box.top + (height - box.height) / 2 }
+  return { ...boundedOffset(id, next, offset, offset), scale }
 }
 
 /**

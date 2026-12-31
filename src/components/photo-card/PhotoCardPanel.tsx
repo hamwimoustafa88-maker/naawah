@@ -234,16 +234,16 @@ export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign 
               {item.hidden ? "إظهار في البطاقة" : "إخفاء من البطاقة"}
             </Button>
           )}
-          {(item.dx !== 0 || item.dy !== 0) && (
+          {(item.dx !== 0 || item.dy !== 0 || item.scale !== 1) && (
             <Button
               variant="outline"
               onClick={() => {
-                updateItem(id, { dx: undefined, dy: undefined })
+                updateItem(id, { dx: undefined, dy: undefined, scale: undefined })
                 onResized(id)
               }}
             >
               <LocateFixed size={16} />
-              إعادة إلى مكانه
+              إعادة إلى مكانه وحجمه
             </Button>
           )}
           {customText !== undefined && (
@@ -308,7 +308,7 @@ export function PhotoCardPanel({ selectedId, onSelect, onResized, onResetDesign 
       {selectedId ? <div key={selectedId}>{renderControls(selectedId)}</div> : (
         <div className="flex flex-col gap-3">
           <TemplatePicker />
-          <p className="text-sm text-black/70">اسحب أي نص أو الصورة إلى المكان الذي تريده، أو اضغط على عنصر لتعديله.</p>
+          <p className="text-sm text-black/70">اسحب أي نص أو الصورة إلى المكان الذي تريده، أو اضغط على عنصر لتعديله، ثم اسحب إحدى زواياه لتكبيره أو تصغيره.</p>
         </div>
       )}
       {data.photoCard?.items && (

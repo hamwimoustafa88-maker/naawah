@@ -4,7 +4,7 @@ import { SAMPLE_OBITUARY_DATA } from "@/lib/obituary/defaults"
 import type { ObituaryData, PhotoCard } from "@/lib/obituary/types"
 import {
   CARD_HEIGHT_PX, CARD_VERSES, CARD_WIDTH_PX, boundedOffset, cardExtraIds, cardItemLabel, defaultCardText, isCardItemAbsent, isPhotoCard, nextExtraId, photoBox,
-  VERSE_RATIOS, defaultLineWidth, photoFades, resolveCardItem, resolveCardPhoto, resolveCardVerse, snappedOffset, withCardTemplate,
+  VERSE_RATIOS, defaultLineWidth, fittedScale, photoFades, resizedFromCorner, resolveCardItem, resolveCardPhoto, resolveCardVerse, snappedOffset, withCardTemplate,
 } from "./photoCard"
 import { CARD_TEMPLATES, getCardTemplate } from "./templates"
 
@@ -151,6 +151,30 @@ describe("حدود التحريك", () => {
   it("الصورة تلتصق بحافة البطاقة القريبة، والنص لا يلتصق", () => {
     expect(snappedOffset("photo", box, ORIGIN, { dx: -95, dy: -208 })).toEqual({ dx: -100, dy: -200 })
     expect(snappedOffset("name", box, ORIGIN, { dx: -95, dy: -208 })).toEqual({ dx: -95, dy: -208 })
+  })
+})
+
+describe("سحب الزوايا", () => {
+  const box = { left: 300, top: 400, width: 300, height: 100 }
+  const from = { dx: 0, dy: 0, scale: 1 }
+
+  it("الزاوية المقابلة ثابتة والأبعاد تكبر معاً", () => {
+    // الضعف: العرض ٦٠٠ والارتفاع ٢٠٠، والمركز ينزاح نصف الزيادة.
+    expect(resizedFromCorner("name", box, from, { x: 1, y: 1 }, { x: 300, y: 100 })).toEqual({ scale: 2, dx: 150, dy: 50 })
+    expect(resizedFromCorner("name", box, from, { x: -1, y: -1 }, { x: 150, y: 50 })).toEqual({ scale: 0.5, dx: 75, dy: 25 })
+  })
+
+  it("نص يكبر من يمينه لا ينزاح حين تُسحب زاويته اليسرى", () => {
+    expect(resizedFromCorner("name", { ...box, left: 500 }, from, { x: -1, y: 1 }, { x: -300, y: 100 }, 1)).toMatchObject({ scale: 2, dx: 0 })
+  })
+
+  it("النص لا يكبر عن البطاقة ولا يختفي، والصورة قد تتجاوزها", () => {
+    const wide = { left: 100, top: 400, width: 880, height: 100 }
+    const grown = resizedFromCorner("dua", wide, from, { x: 1, y: 1 }, { x: 900, y: 100 })
+    expect(grown.scale * wide.width).toBeLessThanOrEqual(CARD_WIDTH_PX)
+    expect(resizedFromCorner("name", box, from, { x: 1, y: 1 }, { x: -900, y: -900 }).scale).toBe(0.3)
+    expect(resizedFromCorner("photo", wide, from, { x: 1, y: 1 }, { x: 880, y: 100 }).scale).toBe(2)
+    expect(fittedScale("dua", { width: 2000, height: 100 }, 2)).toBeLessThan(1.04)
   })
 })
 
